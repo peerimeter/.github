@@ -9,25 +9,25 @@ Use the local Antigravity CLI as an independent reviewer. Review the requested c
 
 ## Review workflow
 
-1. Read the repository's `AGENTS.md` and other applicable review instructions. Confirm which repository and change range the user means. For an unspecified local review, inspect the tracked working-tree changes against `HEAD` (staged and unstaged changes together). For a PR review, compare its base and head with `git diff <base>...<head> --`; for a specific commit range, use `git diff <base> <head> --`.
+1. Read the repository's `AGENTS.md` and other applicable review instructions. Confirm which repository and change range the user means. For an unspecified local review, inspect the tracked working-tree changes against `HEAD` (staged and unstaged changes together). For a PR review, identify its base and head and compare them with `git diff <base>...<head> --`; for a specific commit range, use `git diff <base> <head> --`.
 2. Run the selected diff with `--no-ext-diff --no-textconv` from the target repository. For the default local review, use `git diff --no-ext-diff --no-textconv HEAD --`. Do not ask the model to invent or summarize the diff from memory.
-3. Read every changed file and inspect relevant context: imported symbols and their definitions, callers, types, nearby tests, configuration, and documentation. Follow the affected behavior across repository boundaries when needed. The diff alone is not enough to confirm API or method usage.
+3. Read every changed file and inspect relevant context: imported symbols and their definitions, callers, types, nearby tests, configuration, and documentation. For a PR or commit-range review, read changed files and context from the head revision, for example with `git show <head>:<path>`; do not rely on a checkout at another revision. For a local working-tree review, inspect the working-tree files. Follow the affected behavior across repository boundaries when needed. The diff alone is not enough to confirm API or method usage.
 4. Check that the diff covers the intended tracked files. Git diffs omit untracked files; inspect and identify relevant untracked files separately rather than implying they were reviewed as part of the diff.
 5. Review correctness, regressions, security, error handling, lifecycle behavior, tests, and whether documentation matches implementation. Report only actionable findings introduced by the change. Give each finding a severity, file and line, why it matters, and a concrete fix direction. If there are no findings, say so and state which files or context you inspected.
 
 ## Running `agy`
 
-Run `agy` from the target repository so its file tools can read the codebase. Prefer a low-cost Gemini model and low reasoning effort unless the user asks otherwise. Do not paste a large diff into a shell argument: have `agy` retrieve it with `git diff`, then inspect the changed files for context.
+Run `agy` from the target repository so its file tools can read the codebase. Prefer a low-cost Gemini model and low reasoning effort unless the user asks otherwise. Do not paste a large diff into a shell argument: have `agy` retrieve it with `git diff`, then inspect the changed files for context. Include the exact selected diff command and base/head refs in the initial prompt because a new `agy` session cannot infer them from the caller's context.
 
-On this workspace, `agentMode: "auto"` with its terminal sandbox caused `agy`'s `git diff` command to fail with `fork/exec .../agy: operation not permitted`. The tested workaround is a **session-only** settings override that restores the default execution mode, disables the terminal sandbox for that invocation, and grants only the `git diff` command:
+On this workspace, `agentMode: "auto"` with its terminal sandbox caused `agy`'s `git diff` command to fail with `fork/exec .../agy: operation not permitted`. The tested workaround is a **session-only** settings override that restores the default execution mode and disables the terminal sandbox for that invocation. Keep `toolPermission` at `request-review` and approve only the requested read-only `git diff` command interactively. Do not add `command(git diff)` to `permissions.allow`: command-prefix grants can also approve redirects that write files.
 
 ```bash
-agy --settings '{"agentMode":"","enableTerminalSandbox":false,"permissions":{"allow":["command(git diff)"]}}' \
-  --model gemini-4-hydrogen-low --effort low --print \
-  'Review the requested Git diff in this repository. Read the changed files and relevant source context, including imports, definitions, callers, and tests. Do not edit files. Report actionable findings with severity and file/line references, or state that you found none.'
+agy --settings '{"agentMode":"","enableTerminalSandbox":false,"toolPermission":"request-review"}' \
+  --model gemini-4-hydrogen-low --effort low --prompt-interactive \
+  'Review the tracked local changes in this repository using exactly `git diff --no-ext-diff --no-textconv HEAD --`. Read the changed files and relevant source context, including imports, definitions, callers, and tests. Do not edit files. Report actionable findings with severity and file/line references, or state that you found none.'
 ```
 
-Use that override only if the CLI's command runner reproduces the sandbox failure. Do not change persistent Antigravity settings or use `--dangerously-skip-permissions` for a review. In interactive mode, approve the specific read-only Git command when prompted. If command execution remains blocked, retrieve the diff outside `agy` and pass it to the CLI; report that the CLI could not run Git itself.
+Use that override only if the CLI's command runner reproduces the sandbox failure. For a PR or commit-range review, replace the example command and prompt scope with the selected base/head expression. Do not change persistent Antigravity settings or use `--dangerously-skip-permissions` for a review. Approve only the requested read-only Git command when prompted. If command execution remains blocked, retrieve the diff outside `agy` and pass it to the CLI; report that the CLI could not run Git itself.
 
 ## Large changes
 
