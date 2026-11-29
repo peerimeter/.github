@@ -18,8 +18,8 @@ It uses `github.com/txn2/txeh` to manage network-marked hosts entries on Linux,
 macOS and Windows. Managed peers use their service `node_id` (the machine
 hostname by default); static YAML supports an optional peer `name`. `run` and
 `daemon` expose `--manage-hosts`, enabled by default, to disable management
-with `--manage-hosts=false`. Endpoint changes update records during reconcile
-and every 30 seconds; normal shutdown removes that network's entries, and full
+with `--manage-hosts=false`. Peer records refresh during reconciliation and
+every 30 seconds; normal shutdown removes that network's entries, and full
 uninstall removes all Peerimeter-marked records. Existing unowned hostnames are
 left untouched. Documentation, schema, examples and focused tests are updated.
 
