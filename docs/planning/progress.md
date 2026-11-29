@@ -23,6 +23,17 @@ and every 30 seconds; normal shutdown removes that network's entries, and full
 uninstall removes all Peerimeter-marked records. Existing unowned hostnames are
 left untouched. Documentation, schema, examples and focused tests are updated.
 
+Follow-up PR [#109](https://github.com/peerimeter/peerimeter-agent/pull/109)
+merged at
+[`161d07f`](https://github.com/peerimeter/peerimeter-agent/commit/161d07f21730ff70fbc9d3bd57d5dea639f88c59).
+Hosts entries now use the peer's single-address WireGuard `AllowedIPs` prefix
+(`/32` or `/128`) rather than its local/public UDP endpoint; peers without a
+host prefix are omitted. Linux, macOS, Windows, package cross-compile and the
+required PR gate passed in
+[workflow run 46221905710](https://github.com/peerimeter/peerimeter-agent/actions/runs/46221905710).
+Gemini reviewed all four changed files through a subagent and found no
+actionable issues.
+
 Native CI passed on Linux, macOS and Windows, including unit tests with `-race`,
 and the package cross-compile and required PR gate passed in
 [workflow run 46215538418](https://github.com/peerimeter/peerimeter-agent/actions/runs/46215538418).
