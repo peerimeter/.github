@@ -19,13 +19,18 @@ Update all four repositories in the workspace: `.github`, `peerimeter-agent`,
    `main` and the branch being resumed. Preserve every branch with unmerged
    commits. Rebase and squash merges may not appear in `git branch --merged`:
    for those candidates, inspect `git cherry -v origin/main <branch>` and the
-   associated PR with `gh pr list/view`. A branch is safe to remove only when
-   its PR is confirmed merged into `main`, every branch commit is patch-equivalent
-   to a commit in `origin/main` (no `+` entries from `git cherry`), it has no
+   associated PR with `gh pr list/view`. Treat `git cherry` only as a candidate
+   filter: its patch comparison ignores whitespace. For every non-merge commit
+   in the branch, verify its whitespace-sensitive patch ID matches a commit in
+   `origin/main`, for example with
+   `git show --format= --no-ext-diff <commit> | git patch-id --verbatim`.
+   If the matching main commit cannot be identified or the verbatim IDs differ,
+   preserve the branch. A branch is safe to remove only when its PR is confirmed
+   merged into `main`, every commit has an exact verbatim patch match, it has no
    merge commits in `origin/main..<branch>` (the output of
    `git rev-list --merges origin/main..<branch>` is empty), and no worktree has
-   it checked out.
-   `git cherry` does not examine merge commits or their conflict resolutions.
+   it checked out. `git cherry` does not examine merge commits or their conflict
+   resolutions.
    Use `git branch -D` only after those checks,
    because ordinary `git branch -d` cannot recognize rebase-equivalent commits.
    Preserve branches with any unique patch or ambiguous PR/history.
