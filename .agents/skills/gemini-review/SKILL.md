@@ -19,6 +19,8 @@ Use the local Antigravity CLI as an independent reviewer. Review the requested c
 
 Run `agy` from the target repository so its file tools can read the codebase. Prefer a low-cost Gemini model and low reasoning effort unless the user asks otherwise. Do not paste a large diff into a shell argument: have `agy` retrieve it with `git diff`, then inspect the changed files for context. Include the exact selected diff command and base/head refs in the initial prompt because a new `agy` session cannot infer them from the caller's context.
 
+Use `--prompt-interactive` only when the process has a controlling terminal. In Codex, request an allocated PTY (`tty: true`) and start from the authorized workspace directory. In headless environments it can fail with `bubbletea: error opening TTY: ... open /dev/tty: no such device or address`; do not retry that mode.
+
 On this workspace, `agentMode: "auto"` with its terminal sandbox caused `agy`'s `git diff` command to fail with `fork/exec .../agy: operation not permitted`. The tested workaround is a **session-only** settings override that restores the default execution mode and disables the terminal sandbox for that invocation. Keep `toolPermission` at `request-review` and approve only the requested read-only `git diff` command interactively. Do not add `command(git diff)` to `permissions.allow`: command-prefix grants can also approve redirects that write files.
 
 ```bash
@@ -28,6 +30,21 @@ agy --settings '{"agentMode":"","enableTerminalSandbox":false,"toolPermission":"
 ```
 
 Use that override only if the CLI's command runner reproduces the sandbox failure. For a PR or commit-range review, replace the example command and prompt scope with the selected base/head expression. Do not change persistent Antigravity settings or use `--dangerously-skip-permissions` for a review. Approve only the requested read-only Git command when prompted. If command execution remains blocked, retrieve the diff outside `agy` and pass it to the CLI; report that the CLI could not run Git itself.
+
+### Headless fallback
+
+If there is no controlling TTY, retrieve the selected diff from the target repository outside `agy` and write it to a uniquely named temporary file inside that repository. Run `agy` with `--print` instead of `--prompt-interactive`, and tell it to read the temporary diff and changed files with file tools only; do not ask it to run terminal commands. Keep the same model, effort, and session-only settings. Remove the temporary file after the review and report that `agy` could not run Git itself. Do not pass a large diff as a shell argument or relax tool permissions to bypass the missing TTY. If file access or review still requires an unavailable terminal prompt, report that the fallback could not run.
+
+Example for tracked local changes, run from the target repository:
+
+```bash
+review_diff_file=$(mktemp "$PWD/.gemini-review.diff.XXXXXX")
+trap 'rm -f -- "$review_diff_file"' EXIT
+git diff --no-ext-diff --no-textconv HEAD -- > "$review_diff_file"
+agy --settings '{"agentMode":"","enableTerminalSandbox":false,"toolPermission":"request-review"}' \
+  --model gemini-4-hydrogen-low --effort low --print \
+  "Review the tracked local changes in this repository. Read the diff at $review_diff_file and inspect the changed files and relevant source context with file tools only. Do not use terminal tools or edit files. Report actionable findings with severity and file/line references, or state that you found none."
+```
 
 ## Large changes
 
