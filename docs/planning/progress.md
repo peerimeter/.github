@@ -72,9 +72,14 @@ merged at
 The service rejects another node's non-empty public endpoint when it matches
 an existing registration in the same network, while allowing that node to
 refresh its own record. It stores canonical IP:port values and adds the partial
-unique index in migration 003; existing duplicates must be resolved before
-that migration runs. PostgreSQL registration transactions also lock the
-network row, and file-backed registration uses its serialized write queue.
+unique index in migration 003; existing identical endpoint strings must be
+resolved before that migration runs. Canonicalization applies to new
+registrations, so equivalent legacy IPv6 spellings can remain stored as
+different strings and evade the index. Operators should check for and resolve
+those equivalent legacy endpoints before refreshing registrations, which can
+otherwise encounter a conflict. PostgreSQL registration transactions also
+lock the network row, and file-backed registration uses its serialized write
+queue.
 
 Agent PR [#111](https://github.com/peerimeter/peerimeter-agent/pull/111)
 merged at
