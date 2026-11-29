@@ -17,7 +17,14 @@ Update all four repositories in the workspace: `.github`, `peerimeter-agent`,
 4. Return to the branch recorded before the update, unless it was `main`.
 5. Delete only local branches already merged into `origin/main`, excluding
    `main` and the branch being resumed. Preserve every branch with unmerged
-   commits.
+   commits. Rebase and squash merges may not appear in `git branch --merged`:
+   for those candidates, inspect `git cherry -v origin/main <branch>` and the
+   associated PR with `gh pr list/view`. A branch is safe to remove only when
+   its PR is confirmed merged into `main`, every branch commit is patch-equivalent
+   to a commit in `origin/main` (no `+` entries from `git cherry`), and no
+   worktree has it checked out. Use `git branch -D` only after those checks,
+   because ordinary `git branch -d` cannot recognize rebase-equivalent commits.
+   Preserve branches with any unique patch or ambiguous PR/history.
 6. Inspect linked worktrees only in repositories that passed step 2. Exclude
    every workspace checkout and every worktree used by the current update,
    including one whose branch is merged. Remove a different worktree only when
