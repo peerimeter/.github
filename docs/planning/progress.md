@@ -12,8 +12,8 @@
 
 ## Peer hosts-file records — 2026-11-29
 
-Agent PR [#107](https://github.com/peerimeter/peerimeter-agent/pull/107) is
-open at commit [`db76515`](https://github.com/peerimeter/peerimeter-agent/commit/db76515).
+Agent PR [#107](https://github.com/peerimeter/peerimeter-agent/pull/107) merged
+at [`dfb1c46`](https://github.com/peerimeter/peerimeter-agent/commit/dfb1c46adca12094a20906f645f35599bbe15b67).
 It uses `github.com/txn2/txeh` to manage network-marked hosts entries on Linux,
 macOS and Windows. Managed peers use their service `node_id` (the machine
 hostname by default); static YAML supports an optional peer `name`. `run` and
@@ -23,17 +23,18 @@ and every 30 seconds; normal shutdown removes that network's entries, and full
 uninstall removes all Peerimeter-marked records. Existing unowned hostnames are
 left untouched. Documentation, schema, examples and focused tests are updated.
 
-Local validation at `db76515`: `CGO_ENABLED=0 go test ./...`,
-`CGO_ENABLED=0 make lint`, and `CGO_ENABLED=0 go build ./...` passed; darwin/arm64
-and windows/amd64 cross-builds passed. Default-CGO validation could not run in
-the Termux environment because `gcc` is unavailable. These cross-builds are not
-native OS verification. PR #107's Linux, macOS, Windows and package checks were
-pending when this entry was written; update this entry with the final CI and
-merge result before claiming native hosts-file behavior verified.
+Native CI passed on Linux, macOS and Windows, including unit tests with `-race`,
+and the package cross-compile and required PR gate passed in
+[workflow run 46215538418](https://github.com/peerimeter/peerimeter-agent/actions/runs/46215538418).
+Local validation at the final PR head also passed: `CGO_ENABLED=0 go test ./...`,
+`CGO_ENABLED=0 make lint`, `CGO_ENABLED=0 go build ./...`, and darwin/arm64 plus
+windows/amd64 cross-builds. Default-CGO local validation could not run in the
+Termux environment because `gcc` is unavailable.
 
-The requested Gemini/Antigravity review of the local diff reported no
-actionable findings. Its test command was declined under the review workflow's
-read-only command boundary; the local Go suite above was run separately.
+Gemini/Antigravity reviewed the full 26-file PR diff through the requested
+subagent and reported no actionable findings. Earlier CodeRabbit findings were
+fixed and their review threads resolved; its final check was skipped after the
+review allowance was exhausted.
 
 ## GitHub team SSO — 2026-11-27
 
