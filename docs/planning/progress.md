@@ -10,6 +10,31 @@
 - **Repositories:** `peerimeter-agent` (Phases 0–2 complete; concurrent managed-network runtime implemented); `peerimeter-service` (Phase 3 API, node registration, GitHub team SSO); `peerimeter-dashboard` (Phase 5 API-key and GitHub SSO UI). Three independent Git repositories plus this shared `.github` planning/configuration repository.
 - **Next action:** Complete remaining Phase 3 work: revocable enrollment/leave, service-side sync/revision behavior and durable credentials; evaluate the Supabase-hosted integration run, which remains unverified. For Phase 5, add account roles, topology and diagnostics, and complete hosting documentation. Production GitHub OAuth and SSO login are configured and user-verified. PostgreSQL persistence and local Devbox setup are implemented. Switching file data to PostgreSQL requires an operator-managed export/import; the automatic import path was removed.
 
+## Peer hosts-file records — 2026-11-29
+
+Agent PR [#107](https://github.com/peerimeter/peerimeter-agent/pull/107) is
+open at commit [`db76515`](https://github.com/peerimeter/peerimeter-agent/commit/db76515).
+It uses `github.com/txn2/txeh` to manage network-marked hosts entries on Linux,
+macOS and Windows. Managed peers use their service `node_id` (the machine
+hostname by default); static YAML supports an optional peer `name`. `run` and
+`daemon` expose `--manage-hosts`, enabled by default, to disable management
+with `--manage-hosts=false`. Endpoint changes update records during reconcile
+and every 30 seconds; normal shutdown removes that network's entries, and full
+uninstall removes all Peerimeter-marked records. Existing unowned hostnames are
+left untouched. Documentation, schema, examples and focused tests are updated.
+
+Local validation at `db76515`: `CGO_ENABLED=0 go test ./...`,
+`CGO_ENABLED=0 make lint`, and `CGO_ENABLED=0 go build ./...` passed; darwin/arm64
+and windows/amd64 cross-builds passed. Default-CGO validation could not run in
+the Termux environment because `gcc` is unavailable. These cross-builds are not
+native OS verification. PR #107's Linux, macOS, Windows and package checks were
+pending when this entry was written; update this entry with the final CI and
+merge result before claiming native hosts-file behavior verified.
+
+The requested Gemini/Antigravity review of the local diff reported no
+actionable findings. Its test command was declined under the review workflow's
+read-only command boundary; the local Go suite above was run separately.
+
 ## GitHub team SSO — 2026-11-27
 
 Implemented GitHub OAuth SSO across the service and dashboard. Service PR
