@@ -89,10 +89,12 @@ PEERIMETER_WG_BACKEND=native|android-vpn   -> explicit override
   even when running in Nix-on-Droid.
 - `PEERIMETER_WG_BACKEND=android-vpn`: use the app's VPN service over the
   local socket, even if the package-name marker is absent.
-- If the backend variable is unset and the package-name marker is exactly
-  `com.termux.nix`, default to `android-vpn`.
-- If both variables are unset, or the package-name marker has another value,
-  default to `native` and preserve current behavior.
+- If the backend variable is unset or empty and the package-name marker is
+  exactly `com.termux.nix`, default to `android-vpn`.
+- If the backend variable is unset or empty and the package-name marker is
+  absent or has another value, default to `native` and preserve current
+  behavior. An explicitly empty variable is treated as unset by the current
+  agent implementation.
 - Any other value: fail early with an actionable error listing the supported
   values.
 - An explicit `android-vpn` selection with no compatible app/socket must fail
@@ -143,7 +145,11 @@ tokens. The agent checks the server's peer UID against its own effective UID.
 
 Suggested initial operations:
 
-- `START`: start or update one configured Peerimeter network.
+- `START`: start a configured Peerimeter network or update it within the same
+  app session. The app supports same-session updates, but the merged agent
+  currently rejects changed peer or interface configuration before sending an
+  update. Until agent reconciliation supports this, stop and restart the tunnel
+  after changing its configuration.
 - `STATUS`: return service/tunnel state and selected network/interface details.
 - `WG`: return WireGuard peer state needed by `pma wg` (handshakes, byte
   counters, endpoints and allowed IPs).
@@ -166,7 +172,10 @@ Android revoking VPN consent.
 - `pma daemon`: request persistent service operation and observe its state;
   do not rely on the proot daemon process staying alive to keep the tunnel up.
 - `pma status`: query the app service and display disconnected, starting,
-  connected, permission-required and unavailable states distinctly.
+  connected, permission-required and unavailable states distinctly. The current
+  app reports `permission_required` while VPN consent is pending; it does not
+  expose a distinct `starting` state yet, so add that state if this distinction
+  remains part of the CLI contract.
 - `pma wg`: query real WireGuard peer state from the service. Do not fabricate
   data from the configured YAML.
 - `pma stop`: stop only the Peerimeter tunnel owned by this integration.
@@ -202,6 +211,8 @@ existing VPN such as Twingate.
   handling in the temporary Nix-on-Droid checkout.
 - Add a dedicated local socket API with versioned request/response schemas.
 - Add start, status, WireGuard status, stop and readiness operations.
+- Add a distinct `starting` status for a pending consent/start flow; the current
+  app reports `permission_required` during that period.
 - Integrate a pinned WireGuard Android tunnel-library version; keep private
   material in memory where possible and redact it from all app/CLI logs.
 - Start with one tunnel and provide deterministic cleanup on stop, failure,
