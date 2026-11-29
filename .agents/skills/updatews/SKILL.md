@@ -21,8 +21,12 @@ Update all four repositories in the workspace: `.github`, `peerimeter-agent`,
    for those candidates, inspect `git cherry -v origin/main <branch>` and the
    associated PR with `gh pr list/view`. A branch is safe to remove only when
    its PR is confirmed merged into `main`, every branch commit is patch-equivalent
-   to a commit in `origin/main` (no `+` entries from `git cherry`), and no
-   worktree has it checked out. Use `git branch -D` only after those checks,
+   to a commit in `origin/main` (no `+` entries from `git cherry`), it has no
+   merge commits in `origin/main..<branch>` (the output of
+   `git rev-list --merges origin/main..<branch>` is empty), and no worktree has
+   it checked out.
+   `git cherry` does not examine merge commits or their conflict resolutions.
+   Use `git branch -D` only after those checks,
    because ordinary `git branch -d` cannot recognize rebase-equivalent commits.
    Preserve branches with any unique patch or ambiguous PR/history.
 6. Inspect linked worktrees only in repositories that passed step 2. Exclude
