@@ -244,9 +244,11 @@ successful connection.
 - Trigger endpoint refresh and coordinated punching after an underlay change
   or evidence of failed active traffic, with cooldown and bounded retry
   behavior. Also run a bounded periodic candidate check (without restarting
-  idle tunnels) so that NAT mapping changes occurring while peers are idle and
+  idle tunnels) so that public IP changes occurring while peers are idle and
   without a local interface change are still detected and eventually
-  re-registered.
+  re-registered; note that a separate STUN socket cannot observe silent NAT port
+  remaps of the active WireGuard socket when the public IP is unchanged, so
+  detecting those remaps requires future active-socket probing or re-join.
 - Verify each directional path using actual WireGuard handshakes or an
   explicit authenticated tunnel probe.
 - Report recovery attempts, results, and last verified handshake in status and
