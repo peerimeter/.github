@@ -16,7 +16,7 @@ Enable endpoint recovery (`daemon`-side STUN candidate refresh, coordinated UDP 
 - Add a new operation to the abstract socket protocol (e.g., `UPDATE_ENDPOINTS`, with version/capability signaling):
   - Input: `network_id`, `session_id`, and a list of `{public_key, endpoint}` updates.
   - Behavior: update only the specified peer endpoint(s) on the live WireGuard backend without restarting `VpnService` or the tun interface, and optionally trigger an immediate handshake/keepalive attempt.
-  - Backward compatibility: return a clear `unsupported` error code on older app versions, and optionally expose supported capabilities in the `STATUS` response (e.g., `capabilities: ["update_endpoints"]`).
+  - Backward compatibility: return a clear `unsupported` error code on older app versions, and require supporting app versions to expose `capabilities: ["update_endpoints"]` in the `STATUS` response so `daemon` can detect support reliably.
 
 ### 2. Update the `peerimeter-agent` Backend (`internal/platform/backend_androidvpn.go`)
 - In `androidVPNSession.Reconcile`:
