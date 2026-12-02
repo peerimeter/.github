@@ -814,6 +814,15 @@ Android/arm64, Windows/amd64 and Darwin/arm64 with `CGO_ENABLED=0`; formatting,
 Python syntax compilation and `git diff --check` passed. A named CI step runs
 the shared-bind integration tests on the Linux, macOS and Windows native
 matrix. The PR's Linux, macOS, Windows, and cross-compile CI jobs all passed.
+Native results came from [workflow run 46847397112](https://github.com/peerimeter/peerimeter-agent/actions/runs/46847397112),
+testing GitHub's merge commit `a14b8d7` for PR head `4563053` on 2026-12-02:
+
+| Native job | Runner image | WireGuard backend exercised |
+|---|---|---|
+| Linux x64 | Ubuntu 24.04, `ubuntu24` image `20261129.29.1` | Two actual agents used explicit `PEERIMETER_WG_ENGINE=userspace` (wireguard-go); shared-bind integration passed. |
+| macOS ARM64 | macOS 15, `macos15` image `20261123.0558.1` | Peer traffic lifecycle used the default utun/userspace backend; the explicit-userspace STUN listen-port probe passed. |
+| Windows x64 | Windows 2022, `win22` image `20261123.376.1` | Peer traffic lifecycle used default WireGuardNT; the explicit userspace/Wintun STUN listen-port probe passed. |
+
 The test starts an actual wireguard-go `Device` with an in-memory
 netstack TUN and checks that STUN observes the configured ListenPort; a second
 case checks STUN response demultiplexing and delivery of a non-STUN datagram.
@@ -826,7 +835,10 @@ unchanged candidate. Service PR #42's required CI checks passed before merge.
 An independent read-only subagent review of agent commit `0f81838` found and
 verified the fix for an initial ListenPort bug; its follow-up review found no
 remaining blockers. The reviewer model was not surfaced by the collaboration
-runtime. No live public STUN/NAT test or native userspace tunnel runtime test
-on Windows, macOS or Android has run. Hosted CI passed, but native runtime and
-live NAT behavior on those platforms remain unverified; this is not a
-platform-completion claim.
+runtime. Hosted CI exchanged peer traffic through the explicit userspace
+backend on Linux. On macOS and Windows, native userspace session startup and
+the STUN listen-port probes passed, while peer-traffic lifecycle tests used
+each platform's default backend; peer traffic through explicit userspace mode
+remains unverified there. No live public STUN/NAT test or native Android
+userspace tunnel runtime test has run, so those scenarios remain unverified;
+this is not a platform-completion claim.
