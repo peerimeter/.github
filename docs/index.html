@@ -94,7 +94,7 @@
       </section>
       <aside class="release-panel" aria-label="Latest releases">
         <div class="release-intro"><div class="release-kicker"><span class="release-dot" aria-hidden="true"></span>Latest releases</div><h2>What’s new</h2><p>Current stable versions from GitHub.</p></div>
-        <a class="release-item" data-release="agent" href="https://github.com/peerimeter/peerimeter-agent/releases/latest"><span class="release-name">Agent</span><span class="release-version"><span data-version>v0.1.0</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a>
+        <a class="release-item" data-release="agent" href="https://github.com/peerimeter/peerimeter-agent/releases/latest"><span class="release-name">Agent</span><span class="release-version"><span data-version>Checking…</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a>
         <a class="release-item" data-release="service" href="https://github.com/peerimeter/peerimeter-service/releases/latest"><span class="release-name">Service</span><span class="release-version"><span data-version>Checking…</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a>
       </aside>
       <section class="hero" style="padding:4px 0 32px">
@@ -162,12 +162,8 @@ curl -fsS "$SERVICE_URL/api/v1/join-bundle?network_id=home" \
         version.textContent = release.tag_name;
         link.href = release.html_url;
       } catch {
-        if (name === 'agent') version.textContent = 'v0.1.0';
-        else {
-          version.textContent = 'Release unavailable';
-          link.removeAttribute('href');
-          link.dataset.unavailable = 'true';
-        }
+        version.textContent = 'Release lookup unavailable';
+        link.href = 'https://github.com/peerimeter/' + repository + '/releases';
       }
     });
 
