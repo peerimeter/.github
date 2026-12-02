@@ -2,6 +2,93 @@
 
 > Read **both `plan.md` and this file** before implementing any phase. This file supplements `plan.md`; when this file provides a more specific requirement, follow it. Preserve all original non-goals: **no relay, no desktop UI**. Track actual implementation status in `docs/planning/progress.md` in the `.github` repository.
 
+## Imported plans and implementation status (2026-12-02)
+
+The four detailed plans and audit are consolidated into this file below. This
+summary records current completion state. A completed code subtask does not
+imply that its end-to-end acceptance criteria or parent phase are complete.
+
+### Android endpoint recovery
+
+The detailed requirements are consolidated under the corresponding heading
+below.
+
+- [x] The plan is incorporated here; its **implementation remains in
+  progress**. PR #4 in `zerosuxx/nix-on-droid-app` now includes runtime peer
+  endpoint reporting, but it is still open and requires merge/device
+  verification.
+- [ ] Keep Android recovery disabled until the app also advertises and supports
+  live peer endpoint updates (`UPDATE_ENDPOINTS`).
+- [ ] Add capability-gated `UPDATE_ENDPOINTS`, idempotent reconciliation and
+  rollback behavior to the Android app protocol/backend.
+- [ ] Report only fresh, authenticated, pair-scoped peer endpoint observations;
+  a separate-socket STUN result remains an unverified candidate.
+- [ ] Verify first-contact and recovery behavior on-device, including
+  port-translating NAT, IPv4/IPv6 candidate selection, idle-peer health
+  classification and tunnel continuity.
+- [x] Recovery correctness constraints and the app/backend protocol boundary
+  are documented, including the rule that STUN alone does not guarantee NAT
+  traversal.
+
+### Clean Code argument-count audit (F1)
+
+The original inventory and audit method are consolidated under the
+corresponding heading below.
+
+- [x] Audit plan incorporated here.
+- [x] **High (8+) and Medium (6–7) priority findings addressed** in the agent
+  and service repositories, per the implementation update recorded on
+  2026-12-02.
+- [ ] Low priority findings (4–5 arguments) remain an optional follow-up; the
+  audit's original counts are a baseline and should be refreshed before
+  claiming the entire audit is complete.
+- [ ] Refresh source locations and counts after the refactors; distinguish
+  production functions from test helpers and idiomatic Go `context.Context`
+  parameters.
+
+### Dynamic endpoint health and recovery
+
+The detailed design and acceptance criteria are consolidated under the
+corresponding heading below.
+
+- [x] The plan is incorporated here.
+- [x] **Core health and recovery implementation exists** in the agent and
+  service: peer health reporting, endpoint recovery offers, candidate refresh,
+  bounded recovery attempts and peer-observed endpoint handling are present in
+  the repositories.
+- [ ] The feature remains **in progress** until the acceptance requirements
+  for durable timeline/audit coverage and native/mixed-network NAT disruption
+  verification are evidenced. Keep candidate, advertised and verified
+  endpoints distinct; never infer reachability from STUN success.
+- [ ] Complete Android-specific runtime endpoint update support through the
+  separate Android recovery plan below.
+
+### Nix-on-Droid WireGuard backend
+
+The detailed integration plan and acceptance criteria are consolidated under
+the corresponding heading below.
+
+- [x] The plan is incorporated here.
+- [x] **Agent backend selection and IPC client implemented** in
+  [peerimeter-agent PR #115](https://github.com/peerimeter/peerimeter-agent/pull/115);
+  agent CI passed on Linux, macOS and Windows.
+- [ ] **App integration in progress.** PR #4 in
+  [`zerosuxx/nix-on-droid-app`](https://github.com/zerosuxx/nix-on-droid-app/pull/4)
+  implements the app-owned VPN service/controller and IPC, live WireGuard peer
+  statistics/endpoints, session-bound tunnel ownership, and an agent userspace
+  WireGuard TUN bridge. Its two latest Release build checks passed on
+  2026-12-02. The PR is still open and targets `feat/local-dns-forwarder`;
+  device-level VPN lifecycle verification remains outstanding.
+- [ ] The #4 protocol does not yet provide capability-gated live
+  `UPDATE_ENDPOINTS`, so Android recovery remains disabled. Its reported live
+  endpoint state is useful input for recovery once endpoint mutation support
+  is implemented.
+- [ ] Verify the package-name environment marker in shell/launcher contexts,
+  consent and tunnel lifecycle, status/WG/stop, active-VPN conflicts, and
+  service-owned tunnel persistence on a physical device.
+- [x] Preserve the single-active-Android-VPN constraint and fail-closed backend
+  selection requirements in the consolidated requirements below.
+
 ## A1. Configurable Linux WireGuard interface name
 
 ### Objective
@@ -422,3 +509,971 @@ this inventory.
 - Acceptance: every inventoried item has a resolution, no in-scope obsolete
   compatibility shim remains, supported upgrade paths pass CI, and independent
   review confirms no active data or API migration was removed accidentally.
+
+
+## Consolidated detailed plans
+
+The following sections preserve the full plan and audit content in this file. Their heading levels are indented one level to keep them subordinate to this consolidated section.
+
+
+## Android (Nix-on-Droid) Endpoint Recovery Plan
+
+### Goal
+
+Enable endpoint recovery (`daemon`-side STUN candidate refresh, coordinated UDP hole punching, and startup revalidation) on the Termux / Nix-on-Droid `android-vpn` backend without stopping and restarting the active `VpnService` tunnel.
+
+### Current Limitation
+
+- The WireGuard control implementation in the open [`nix-on-droid-app` PR #4](https://github.com/zerosuxx/nix-on-droid-app/pull/4) communicates over the abstract Unix socket (`\x00peerimeter-vpn-v1`) using `PING`, `START`, `STATUS`, `WG`, and `STOP`. Its current head includes live peer endpoint reporting in status, but it does not yet support live peer endpoint updates (`UPDATE_ENDPOINTS`) or capability signaling for that operation. PR #4's latest Release builds passed on 2026-12-02; the PR is not merged and physical-device verification remains outstanding.
+- `androidVPNSession.Reconcile` (`internal/platform/backend_androidvpn.go`) rejects all configuration and endpoint changes (`"Android VPN configuration changes require stopping and restarting the tunnel"`) because the app does not yet support live peer endpoint updates on a running tunnel.
+- As a result, `internal/cli/daemon.go` disables recovery (`canRecover := !platform.IsAndroidVPN(app.backend)`), leaving only passive `peerHealthTracker` observation and `PUT .../peer-health` reporting active on Android while `Recover` resolves to `unsupported`.
+- `refreshCandidate` currently probes from an ephemeral UDP socket (`ProbeContext(..., 0, ...)`). That socket may receive a different NAT mapping from the WireGuard socket. `registerManagedEndpoint` can preserve an explicitly supplied `WireGuardEndpoint`, but an ephemeral STUN result cannot establish the WireGuard socket's external port.
+- This plan's original baseline omitted runtime peer endpoints from health reports. The agent and service now report and consume fresh peer-observed endpoints for the specific authenticated peer pair; stale or unhealthy reports are excluded. The Android app's open PR #4 also returns live runtime peer endpoints in status, but it does not yet support changing those endpoints live.
+
+### Correctness Requirements Before Enabling Recovery
+
+#### Idle peers with no verified handshake
+
+When an endpoint has never completed a handshake, any increase in `SentBytes` without an increase in `ReceivedBytes` is evidence of unanswered outbound traffic, including small handshake retries and keepalives below the general idle-traffic allowance. After `trafficGrace()` elapses, report `degraded` with `unanswered_outbound_traffic`. Once a handshake verifies the endpoint, retain the existing higher traffic threshold so ordinary idle protocol traffic does not cause false degradation.
+
+#### Port-translating NAT and STUN source socket
+
+- Prefer a peer-observed endpoint for an existing, recently authenticated path: the reporting node can report the live endpoint it sees for that peer, and the service can use it in recovery offers between that same pair. WireGuard updates peer endpoints from authenticated traffic, which exposes the NAT's translated source address to the receiver.
+- Keep peer observations pair-scoped. Do not treat one peer's observed mapping as a global candidate for every remote, since endpoint-dependent NAT can produce different mappings per destination. Require a fresh report, current registered public keys for both nodes, a healthy path, and a recent verified handshake.
+- The candidate's `WireGuardEndpoint` port must come from a trustworthy observation. `registerManagedEndpoint` must preserve an explicitly supplied `WireGuardEndpoint`; when it is absent, an existing prior-port value is only a last-known fallback for a separate ephemeral STUN probe, not a verified current mapping. Do not mark or present it as newly observed.
+- Do not probe by binding a second socket to the active WireGuard `ListenPort`: the port is already owned, and socket reuse would not ensure that the STUN response is delivered to the probe. Do not silently stop and restart the active VPN tunnel to free the port.
+- Peer observation can restore an existing path when at least one peer can complete an authenticated exchange. A first-contact path with no reachable observer still needs active-socket probing or another independently verified discovery mechanism; a separate ephemeral STUN socket is not sufficient under port-translating NAT.
+- Prefer IPv4 STUN destinations for hostnames, with IPv6 fallback. An IPv6-capable device must still be able to publish an IPv4 candidate for IPv4-only peers. IPv6 literal STUN server addresses should use IPv6.
+- STUN only observes a UDP mapping; it does not guarantee traversal through endpoint-dependent NAT, CGNAT, or firewalls.
+
+### Implementation Steps
+
+#### 1. Extend the Nix-on-Droid App IPC Protocol (`peerimeter-vpn`)
+- Add a new operation to the abstract socket protocol (e.g., `UPDATE_ENDPOINTS`, with version/capability signaling):
+  - Input: `network_id`, `session_id`, and a list of `{public_key, endpoint}` updates.
+  - Behavior: update only the specified peer endpoint(s) on the live WireGuard backend without restarting `VpnService` or the tun interface, and optionally trigger an immediate handshake/keepalive attempt.
+  - Backward compatibility: return a clear `unsupported` error code on older app versions, and require supporting app versions to expose `capabilities: ["update_endpoints"]` in the `STATUS` response so `daemon` can detect support reliably.
+- For first-contact peers without an authenticated peer observation, an app-side active-socket STUN capability remains a possible fallback. It must report the mapping for the WireGuard socket itself and preserve the running `VpnService`; probing a new ephemeral socket is not sufficient. Advertise this capability separately if implemented.
+- Include each peer's live WireGuard endpoint in `STATUS` snapshots after roaming. Do not report the configured endpoint as a fresh observation when the runtime endpoint is unavailable.
+
+#### 2. Update the `peerimeter-agent` Backend (`internal/platform/backend_androidvpn.go`)
+- In `androidVPNSession.Reconcile`:
+  - When `desired` differs from `session.desired` **only** in peer `Endpoint` fields (network, interface, private key, addresses, and `AllowedIPs` remain unchanged), invoke `UPDATE_ENDPOINTS` instead of returning an error.
+  - On success, update the endpoints in `session.desired`; on failure or timeout (where the app may have applied the new endpoint even though the response was lost), do not assume `session.desired` still matches the live tunnel—have `Reconcile` send `UPDATE_ENDPOINTS` idempotently (or reconcile against the live `STATUS` snapshot) so `Recover` rollback reliably restores the previous endpoint.
+  - Non-endpoint configuration changes should continue to return `"Android VPN configuration changes require stopping and restarting the tunnel"` (or trigger a controlled restart).
+
+#### 3. Enable Recovery in `daemon` (`internal/cli/daemon.go`, `internal/agent/endpoint_recovery.go`)
+- Replace the unconditional `canRecover := !platform.IsAndroidVPN(app.backend)` check with capability-based detection:
+  - During `bootstrap` / `STATUS`, check whether the running app advertises `UPDATE_ENDPOINTS` support; if not, keep `canRecover = false` (safe fallback to the current `unsupported` audit behavior).
+  - When supported, enable `revalidatePrevious`, `refreshCandidate`, and `runner.Recover`.
+- Keep `refreshCandidate`'s separate-socket STUN result distinct from a WireGuard endpoint. Use a fresh peer observation for the specific recovery pair when available; under port-translating NAT, ephemeral STUN cannot discover the active WireGuard socket's mapped port.
+- Verify that `sendRecoveryProbe` (in-tunnel UDP probe to `recoveryProbePort`) traverses the tun interface under Android `VpnService` and triggers a WireGuard handshake (or rely on `PersistentKeepalive` / `UPDATE_ENDPOINTS` to initiate it).
+- Add `observed_endpoint` to peer-health paths. Populate it only when authenticated traffic established that exact live WireGuard path after the last configured endpoint change, and the handshake remains recent. If the endpoint changes before a new authenticated packet verifies it, omit the observation. This keeps the report tied to the actual WireGuard path rather than an unrelated STUN mapping or an older endpoint.
+- In recovery offers, let a node use only its own fresh observation of the remote peer's endpoint. Validate that both registered keys still match, the path is healthy, and the observation is recent. Keep the report pair-scoped; do not rewrite the remote node's global registration candidate based on one observer.
+- The service stores only the latest report per reporting node. A newer degraded report replaces the prior healthy report, so its endpoint observation is not used for recovery; recovery falls back to the registered candidate or omits the peer endpoint until a fresh healthy report arrives.
+
+#### 4. Testing and Validation
+- **Agent unit/IPC tests** (`internal/platform/backend_androidvpn_linux_test.go`):
+  - Test the `UPDATE_ENDPOINTS` success path, failure/`unsupported` handling, and the 65,536-byte message size limit using the mocked abstract socket server.
+- **Physical device verification (Nix-on-Droid)**:
+  - Verify across Wi-Fi <-> cellular transitions that `daemon` detects underlay/health changes, refreshes the STUN candidate, updates the peer endpoint live in the app without dropping the VPN, and restores `healthy` connectivity.
+  - Under port-translating NAT, compare the reported candidate port with the mapping observed from the active WireGuard socket; verify that an ephemeral STUN socket is never presented as the WireGuard port.
+  - Reboot one side under an endpoint-independent port-translating NAT. Verify that an outbound authenticated recovery exchange lets the receiving peer observe the new public IP:port, that it reports `observed_endpoint`, and that the service delivers that endpoint only to the reporting peer as a fresh recovery offer.
+  - Verify IPv4 candidate discovery on a dual-stack device and IPv6 server fallback when IPv4 STUN is unavailable.
+  - Verify low-rate unanswered handshake retries move a never-verified endpoint to `degraded` after its configured grace period, while idle traffic on a recently verified path remains healthy or unknown as specified.
+
+Android recovery must remain disabled until the app advertises live endpoint updates and exposes runtime peer endpoints in `STATUS`. Peer-observed discovery can handle existing reachable peer pairs without active-socket STUN; first contact still needs an independent discovery path. Successful IPC unit tests alone do not prove NAT behavior or tunnel continuity.
+
+
+## Clean Code Argument Count Audit (F1: >3 Arguments)
+
+Audit of functions and methods with more than 3 parameters across the Peerimeter codebase, categorized by priority and separated into production code and test helpers.
+
+### Methodology & Criteria
+
+- **Rule:** Clean Code **F1 (Too Many Arguments)** — functions and methods should ideally have 0–3 parameters.
+- **Scope:**
+  - `peerimeter-agent` (Go + Python scripts; Python scripts had 0 findings)
+  - `peerimeter-service` (Go)
+  - `peerimeter-dashboard` (TypeScript/TSX; destructured React `props` objects count as 1 parameter)
+- **Priority Tiers:**
+  - **High:** `8+` parameters
+  - **Medium:** `6–7` parameters
+  - **Low:** `4–5` parameters
+- **Go `context.Context` note:** Functions marked with `[ctx]` accept `context.Context` as their first parameter, which is idiomatic in Go.
+
+### Summary (Production Code)
+
+| Repository | High (8+) | Medium (6–7) | Low (4–5) | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `peerimeter-agent` | 8 | 14 | 78 | **100** |
+| `peerimeter-service` | 0 | 3 | 13 | **16** |
+| `peerimeter-dashboard` | 0 | 0 | 3 | **3** |
+| **Total** | **8** | **17** | **94** | **119** |
+
+Separate **Test Helpers** total: **10** (`peerimeter-agent`: 9, `peerimeter-service`: 1, `peerimeter-dashboard`: 0).
+
+### High Priority (8+ arguments)
+
+Strong candidates for parameter objects (`Options` / `Params` / `Deps` structs) or responsibility splitting.
+
+#### `peerimeter-agent` (8)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 13 `[ctx]` | `staticCommandWithBackground` | `internal/cli/static.go:43` | `(ctx context.Context, commandName, path, override string, layout paths.Layout, operator string, out io.Writer, backend platform.Backend, remoteReload func(...), refresh time.Duration, disableHosts bool, hostsFilePath string, background func(...))` |
+| 11 `[ctx]` | `runManagedConfigs` | `internal/cli/multi_network.go:132` | `(ctx context.Context, commandName, override, operator string, layout paths.Layout, configs []managedConfig, out io.Writer, backend platform.Backend, disableHosts bool, hostsFilePath string, background func(...))` |
+| 10 `[ctx]` | `staticCommandWithRefresh` | `internal/cli/static.go:39` | `(ctx context.Context, commandName, path, override string, layout paths.Layout, operator string, out io.Writer, backend platform.Backend, remoteReload func(...), refresh time.Duration)` |
+| 9 `[ctx]` | `runDaemonNetwork` | `internal/cli/daemon_recovery.go:47` | `(ctx context.Context, runner agent.RecoveryRuntime, base paths.Layout, options paths.Options, networkID string, preferSudoState bool, interval time.Duration, canRecover, debug bool)` |
+| 9 | `executeUnixRemoval` | `internal/uninstall/uninstall.go:882` | `(plan removalPlan, inv installstate.Inventory, purge bool, purgeContents map[string][]string, lock, updateLock io.Closer, updateLockHeld *bool, remove trackedFileRemover, out io.Writer)` |
+| 8 `[ctx]` | `selfUpdateAt` | `internal/cli/self_update.go:165` | `(ctx context.Context, out io.Writer, jsonOutput bool, installDir, currentVersion, goos, goarch string, deps selfUpdateDeps)` |
+| 8 `[ctx]` | `staticCommand` | `internal/cli/static.go:35` | `(ctx context.Context, commandName, path, override string, layout paths.Layout, operator string, out io.Writer, backend platform.Backend)` |
+| 8 `[ctx]` | `registerManagedEndpoint` | `internal/cli/sync_registration.go:43` | `(ctx context.Context, client *serviceapi.Client, networkID, nodeID, publicKey string, underlay discovery.Underlay, desired config.Config, candidate *serviceapi.EndpointCandidate)` |
+
+### Medium Priority (6–7 arguments)
+
+Good candidates for grouping related parameters into cohesive structs.
+
+#### `peerimeter-agent` (14)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 7 `[ctx]` | `checkForUpgradeAt` | `internal/cli/check_update.go:40` | `(parent context.Context, out io.Writer, color string, reportCurrent, jsonOutput bool, endpoint string, client *http.Client)` |
+| 7 `[ctx]` | `selfUpdate` | `internal/cli/self_update.go:113` | `(ctx context.Context, out, promptOut io.Writer, in io.Reader, jsonOutput, yes bool, colorMode string)` |
+| 7 `[ctx]` | `verifyAndCommitUpdatedInstallation` | `internal/cli/self_update.go:294` | `(ctx context.Context, installDir, goos, tag string, applied appliedUpdate, managedService *installstate.Profile, deps selfUpdateDeps)` |
+| 7 | `rollbackInstalledUpdate` | `internal/cli/self_update.go:699` | `(progress *selfUpdateProgress, dir string, rollback func(...), p installstate.Profile, cause error, manage updateServiceManager, wait updateServiceWaiter)` |
+| 7 `[ctx]` | `reportSyncAudit` | `internal/cli/sync.go:260` | `(ctx context.Context, client *serviceapi.Client, networkID, nodeID, syncID, kind, result string)` |
+| 7 `[ctx]` | `refreshManagedRegistration` | `internal/cli/sync_registration.go:15` | `(ctx context.Context, client *serviceapi.Client, networkID, nodeID, publicKey string, underlay discovery.Underlay, desired config.Config)` |
+| 6 `[ctx]` | `syncActiveDaemonNetwork` | `internal/cli/daemon.go:108` | `(ctx context.Context, layout paths.Layout, options paths.Options, activeNetworkID string, preferSudoState, debug bool)` |
+| 6 `[ctx]` | `refreshManagedPeers` | `internal/cli/join.go:84` | `(ctx context.Context, client *serviceapi.Client, networkID, nodeID string, underlay []string, desired config.Config)` |
+| 6 `[ctx]` | `executeWithEnvironment` | `internal/cli/root.go:122` | `(ctx context.Context, args []string, out, errOut io.Writer, backend platform.Backend, settings config.Environment)` |
+| 6 | `scheduleWindowsUpdate` | `internal/cli/self_update_helper.go:46` | `(inv installstate.Inventory, files map[string][]byte, tag string, profile *installstate.Profile, out io.Writer, jsonOutput bool)` |
+| 6 `[ctx]` | `restartServiceAfterRecoveryAbort` | `internal/cli/self_update_helper.go:253` | `(ctx context.Context, profile *installstate.Profile, lock io.Closer, cause error, start func(...), wait func(...))` |
+| 6 `[ctx]` | `loadManagedRegistration` | `internal/cli/sync_registration.go:19` | `(ctx context.Context, client *serviceapi.Client, networkID, nodeID, publicKey string, desired config.Config)` |
+| 6 `[ctx]` | `fetchAt` | `internal/selfupdate/release.go:38` | `(ctx context.Context, client *http.Client, goos, goarch, latestEndpoint, releaseBase string)` |
+| 6 | `removeApprovedTree` | `internal/uninstall/purge.go:90` | `(root *os.Root, name, rootPath string, approved map[string]bool, enforceApproved bool, removed *[]string)` |
+
+#### `peerimeter-service` (3)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 7 | `NewWithAuth` | `internal/api/api.go:60` | `(key, publicURL string, store ConfigStore, logger *slog.Logger, requireHTTPS bool, authOptions AuthOptions, corsAllowedOrigins ...string)` |
+| 6 | `New` | `internal/api/api.go:56` | `(key, publicURL string, store ConfigStore, logger *slog.Logger, requireHTTPS bool, corsAllowedOrigins ...string)` |
+| 6 | `RegistrationEvents` | `internal/noderegistration/endpoint.go:61` | `(networkID, nodeID, syncID string, previous, current json.RawMessage, now time.Time)` |
+
+### Low Priority (4–5 arguments)
+
+Includes idiomatic Go functions taking `context.Context` (`[ctx]`) as first parameter; review 5-argument functions and non-`ctx` 4-argument functions first.
+
+#### `peerimeter-agent` (78)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 5 `[ctx]` | `checkForUpgrade` | `internal/cli/check_update.go:36` | `(parent context.Context, out io.Writer, color string, reportCurrent, jsonOutput bool)` |
+| 5 | `daemonSyncOptions` | `internal/cli/daemon.go:127` | `(layout paths.Layout, options paths.Options, networkID, sudoStateDir string, preferSudoState bool)` |
+| 5 | `persistJoinedNetworkState` | `internal/cli/join.go:258` | `(layout paths.Layout, bundle serviceapi.JoinBundle, nodeID string, allowInsecureHTTP bool, initial config.Config)` |
+| 5 `[ctx]` | `retryPublicEndpointConflict` | `internal/cli/join_registration.go:16` | `(ctx context.Context, registration serviceapi.NodeRegistration, register registerNodeFunc, probe func(...), portAvailable func(...))` |
+| 5 `[ctx]` | `requestAllNetworks` | `internal/cli/network_runtime.go:149` | `(ctx context.Context, layout paths.Layout, requestedID, operation string, out io.Writer)` |
+| 5 | `renderActionSummary` | `internal/cli/response.go:79` | `(out io.Writer, raw []byte, fields map[string]json.RawMessage, color bool, width int)` |
+| 5 | `renderMultiNetworkSnapshots` | `internal/cli/response.go:132` | `(out io.Writer, fields map[string]json.RawMessage, rawNetworks json.RawMessage, color bool, width int)` |
+| 5 `[ctx]` | `ExecuteWithEnvironment` | `internal/cli/root.go:73` | `(ctx context.Context, args []string, out, errOut io.Writer, settings config.Environment)` |
+| 5 `[ctx]` | `execute` | `internal/cli/root.go:114` | `(ctx context.Context, args []string, out, errOut io.Writer, backend platform.Backend)` |
+| 5 | `startAndWaitForUpdatedService` | `internal/cli/self_update.go:64` | `(start, wait, stop func(...), startMessage, readyMessage string)` |
+| 5 | `confirmSelfUpdate` | `internal/cli/self_update.go:140` | `(in io.Reader, promptOut io.Writer, current, latest string, colorMode ...string)` |
+| 5 `[ctx]` | `checkReleaseAndConfirmUpdate` | `internal/cli/self_update.go:332` | `(ctx context.Context, out io.Writer, jsonOutput bool, currentVersion string, deps selfUpdateDeps)` |
+| 5 `[ctx]` | `applyWindowsHelperUpdate` | `internal/cli/self_update_helper.go:333` | `(ctx context.Context, installDir, transactionDir string, inv installstate.Inventory, profile *installstate.Profile)` |
+| 5 `[ctx]` | `syncManagedNetwork` | `internal/cli/sync.go:175` | `(ctx context.Context, app *application, opts syncOptions, layout paths.Layout, networkID string)` |
+| 5 | `RegisterWithDirectories` | `internal/installstate/inventory.go:701` | `(dir, docDir, dataDir, lockDir string, allowInsecure bool)` |
+| 5 | `rollbackInventoryFile` | `internal/installstate/inventory.go:836` | `(dataDir, previousName string, previousData []byte, previousErr error, allowInsecure bool)` |
+| 5 `[ctx]` | `ApplyConfig` | `internal/local/local.go:375` | `(ctx context.Context, dir string, identity Identity, data []byte, out io.Writer)` |
+| 5 `[ctx]` | `(*linuxSession).addMissingLinuxAddresses` | `internal/platform/backend_linux.go:294` | `(ctx context.Context, addresses []netlink.Addr, present, wanted map[string]bool, undo *undoStack)` |
+| 5 | `PeerOverview` | `internal/presentation/overview.go:16` | `(out io.Writer, snapshot platform.Snapshot, now time.Time, color bool, width int)` |
+| 5 | `StatusOverview` | `internal/presentation/overview.go:86` | `(out io.Writer, snapshot platform.Snapshot, now time.Time, color bool, width int)` |
+| 5 | `Table` | `internal/presentation/table.go:15` | `(out io.Writer, headers []string, rows [][]string, color bool, width int)` |
+| 5 `[ctx]` | `executeWithRegistrationProbeAndFinalizer` | `internal/uninstall/uninstall.go:659` | `(ctx context.Context, opts Options, out io.Writer, probe registrationProbe, remove trackedFileRemover)` |
+| 5 | `reverifyPlanUnderLock` | `internal/uninstall/uninstall.go:848` | `(dir string, initialInv installstate.Inventory, confirmedPlan removalPlan, purge bool, confirmedPurgeContents map[string][]string)` |
+| 4 | `(*managedRunner).finishRecovery` | `internal/agent/endpoint_recovery.go:248` | `(base platform.Desired, probes map[string]recoveryProbe, verified map[string]verifiedPath, cause error)` |
+| 4 | `confirmInteractive` | `internal/cli/confirm.go:66` | `(in io.Reader, out io.Writer, prompt string, colorMode ...string)` |
+| 4 | `newControlCommand` | `internal/cli/control.go:16` | `(app *application, name, short, operation string)` |
+| 4 | `generateMesh` | `internal/cli/generate_example.go:45` | `(directory string, count, stunPeer int, stunServer string)` |
+| 4 | `ensureListenPortAvailable` | `internal/cli/multi_network.go:294` | `(configDir, stateDir, networkID string, port int)` |
+| 4 | `writeStatusSnapshots` | `internal/cli/network_runtime.go:123` | `(out io.Writer, snapshots []platform.Snapshot, serviceStatus service.Status, inspectionErr error)` |
+| 4 | `renderResponse` | `internal/cli/response.go:18` | `(out io.Writer, raw []byte, color bool, width int)` |
+| 4 | `renderRemovedSummary` | `internal/cli/response.go:111` | `(out io.Writer, fields map[string]json.RawMessage, color bool, width int)` |
+| 4 `[ctx]` | `Execute` | `internal/cli/root.go:65` | `(ctx context.Context, args []string, out, errOut io.Writer)` |
+| 4 | `replaceInstalledFiles` | `internal/cli/self_update.go:423` | `(progress *selfUpdateProgress, installDir string, snapshot installstate.Inventory, files map[string][]byte)` |
+| 4 | `restartServiceAfterFailure` | `internal/cli/self_update.go:649` | `(profile *installstate.Profile, cause error, manage updateServiceManager, wait updateServiceWaiter)` |
+| 4 | `writeSelfUpdateResult` | `internal/cli/self_update.go:753` | `(out io.Writer, jsonOutput bool, result selfUpdateResult, color bool)` |
+| 4 `[ctx]` | `applyHelperUpdateWithRetry` | `internal/cli/self_update_helper.go:378` | `(ctx context.Context, installDir string, manifest helperManifest, files map[string][]byte)` |
+| 4 | `helperRollback` | `internal/cli/self_update_helper.go:598` | `(dir string, rollback func(...), profile installstate.Profile, cause error)` |
+| 4 `[ctx]` | `watchStatusJSON` | `internal/cli/status_watch.go:20` | `(ctx context.Context, runtimeDir string, interval time.Duration, out io.Writer)` |
+| 4 | `watchStatusTerminal` | `internal/cli/status_watch.go:173` | `(cmd *cobra.Command, runtimeDir string, interval time.Duration, app *application)` |
+| 4 `[ctx]` | `runSTUN` | `internal/cli/stun_view.go:57` | `(ctx context.Context, out io.Writer, port int, server string)` |
+| 4 | `writeSyncResult` | `internal/cli/sync.go:105` | `(out io.Writer, jsonOutput bool, networkIDs []string, peerCount int)` |
+| 4 | `endpointCandidatePort` | `internal/cli/sync_registration.go:73` | `(candidate *serviceapi.EndpointCandidate, previous string, listenPort int, localAddresses []string)` |
+| 4 | `validatePeer` | `internal/config/config.go:205` | `(index int, peer Peer, local []netip.Prefix, state *peerValidationState)` |
+| 4 | `SelectEndpoint` | `internal/discovery/underlay.go:123` | `(local, peer []string, peerPort int, publicEndpoint string)` |
+| 4 | `SyncAt` | `internal/hostfile/hostfile.go:104` | `(path, networkID, networkName string, entries []Entry)` |
+| 4 | `syncAt` | `internal/hostfile/hostfile.go:108` | `(path, networkID, networkName string, entries []Entry)` |
+| 4 | `persistInventoryWithReference` | `internal/installstate/inventory.go:770` | `(inv Inventory, dir, dataDir string, allowInsecure bool)` |
+| 4 | `restoreInstallReference` | `internal/installstate/inventory.go:806` | `(dir string, previous []byte, previousErr error, allowInsecure bool)` |
+| 4 | `checkTrustWithPolicy` | `internal/installstate/security_unix.go:166` | `(path string, info os.FileInfo, directory, allowInsecureDirectory bool)` |
+| 4 | `checkACLWithPolicy` | `internal/installstate/security_windows.go:52` | `(path string, private, directory, allowInsecureDirectory bool)` |
+| 4 | `allowedUntrustedAccess` | `internal/installstate/security_windows.go:117` | `(mask uint32, path string, directory, private bool)` |
+| 4 | `checkTrustWithPolicy` | `internal/installstate/security_windows.go:137` | `(path string, info os.FileInfo, directory, allowInsecureDirectory bool)` |
+| 4 `[ctx]` | `Request` | `internal/local/local.go:450` | `(ctx context.Context, dir, operation string, out io.Writer)` |
+| 4 | `listenWithHooks` | `internal/local/native_unix.go:121` | `(dir, operator string, beforeListen, onClose func(...))` |
+| 4 | `listenWithHooks` | `internal/local/native_windows.go:213` | `(dir, operator string, beforeListen, onClose func(...))` |
+| 4 | `unixDefaults` | `internal/paths/paths.go:77` | `(target, rootConfig, rootState, rootRuntime string)` |
+| 4 `[ctx]` | `(androidVPNBackend).send` | `internal/platform/backend_androidvpn.go:361` | `(ctx context.Context, operation string, desired Desired, sessionID string)` |
+| 4 | `darwinPreflight` | `internal/platform/backend_darwin.go:158` | `(ops darwinOps, index int, c config.Config, wanted []netip.Prefix)` |
+| 4 `[ctx]` | `startLinux` | `internal/platform/backend_linux.go:128` | `(ctx context.Context, d Desired, links linuxLinks, openWG func(...))` |
+| 4 `[ctx]` | `(*linuxSession).addMissingLinuxRoutes` | `internal/platform/backend_linux.go:313` | `(ctx context.Context, routes []netlink.Route, wanted map[string]bool, undo *undoStack)` |
+| 4 | `PeerList` | `internal/presentation/peers.go:31` | `(out io.Writer, snapshot platform.Snapshot, now time.Time, color bool)` |
+| 4 `[ctx]` | `Fetch` | `internal/selfupdate/release.go:34` | `(ctx context.Context, client *http.Client, goos, goarch string)` |
+| 4 `[ctx]` | `getJSON` | `internal/selfupdate/release.go:120` | `(ctx context.Context, client *http.Client, url string, out any)` |
+| 4 `[ctx]` | `getBytes` | `internal/selfupdate/release.go:131` | `(ctx context.Context, client *http.Client, url string, limit int64)` |
+| 4 | `writeTempSiblingFile` | `internal/selfupdate/transaction.go:214` | `(targetPath, prefix string, info os.FileInfo, writeFn func(...))` |
+| 4 | `serviceAllowedUntrustedAccess` | `internal/service/native_windows.go:86` | `(mask uint32, path string, directory, private bool)` |
+| 4 | `verifyExistingServiceSnapshot` | `internal/service/service.go:181` | `(destination, keyPath string, desired config.Config, key []byte)` |
+| 4 | `secureSnapshot` | `internal/service/service.go:249` | `(cfg Config, destination, key string, secure func(...))` |
+| 4 `[ctx]` | `(*Client).ReportAudit` | `internal/serviceapi/audit.go:49` | `(ctx context.Context, networkID, nodeID string, events []AuditEvent)` |
+| 4 `[ctx]` | `(*Client).ReportAuditBatch` | `internal/serviceapi/audit.go:54` | `(ctx context.Context, networkID, nodeID string, events []AuditEvent)` |
+| 4 `[ctx]` | `(*Client).RegisterNode` | `internal/serviceapi/client.go:252` | `(ctx context.Context, networkID, nodeID string, registration NodeRegistration)` |
+| 4 `[ctx]` | `(*Client).request` | `internal/serviceapi/client.go:313` | `(ctx context.Context, method, path string, body []byte)` |
+| 4 `[ctx]` | `(*Client).doWithRetry` | `internal/serviceapi/client.go:348` | `(ctx context.Context, method, path string, body []byte)` |
+| 4 `[ctx]` | `(*Client).readRecoveryPlan` | `internal/serviceapi/recovery.go:48` | `(ctx context.Context, networkID, nodeID, query string)` |
+| 4 `[ctx]` | `(*Client).ReportPeerHealth` | `internal/serviceapi/recovery.go:90` | `(ctx context.Context, networkID, nodeID string, report PeerHealthReport)` |
+| 4 `[ctx]` | `probeServerOnNetwork` | `internal/stunprobe/stun.go:91` | `(ctx context.Context, port int, server, network string)` |
+| 4 | `writeDryRunReport` | `internal/uninstall/uninstall.go:142` | `(opts Options, plan removalPlan, inv installstate.Inventory, out io.Writer)` |
+| 4 `[ctx]` | `executeWithRegistrationProbe` | `internal/uninstall/uninstall.go:656` | `(ctx context.Context, opts Options, out io.Writer, probe registrationProbe)` |
+
+#### `peerimeter-service` (13)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 5 `[ctx]` | `(*API).previousRecoveryOffers` | `internal/api/endpoint_recovery.go:111` | `(ctx context.Context, networkID, nodeID string, nodes map[string]json.RawMessage, now time.Time)` |
+| 4 | `(*API).decodeJSONOrWriteError` | `internal/api/configs.go:129` | `(w http.ResponseWriter, r *http.Request, dst any, invalidMessage string)` |
+| 4 | `activeRecoveryOffers` | `internal/api/endpoint_recovery.go:141` | `(networkID, nodeID string, nodes map[string]json.RawMessage, now time.Time)` |
+| 4 | `verifyPayload` | `internal/api/github_auth.go:193` | `(secret, purpose, token string, destination any)` |
+| 4 | `(*API).listPeersResponse` | `internal/api/peers.go:24` | `(w http.ResponseWriter, r *http.Request, networkID, excludedNodeID string)` |
+| 4 `[ctx]` | `(*Store).RegisterNode` | `internal/configstore/store.go:270` | `(ctx context.Context, networkID, nodeID string, value json.RawMessage)` |
+| 4 `[ctx]` | `(*Store).PutNode` | `internal/configstore/store.go:289` | `(ctx context.Context, networkID, nodeID string, value json.RawMessage)` |
+| 4 | `(*Store).persistYAML` | `internal/configstore/store.go:583` | `(root, networkID, nodeID string, value json.RawMessage)` |
+| 4 | `writeFileAtomically` | `internal/configstore/store.go:604` | `(targetPath, tempPattern string, labels atomicWriteLabels, data []byte)` |
+| 4 | `Document` | `internal/noderegistration/document.go:26` | `(nodeID string, value, metadata json.RawMessage, registrations map[string]json.RawMessage)` |
+| 4 `[ctx]` | `(*Store).PreviouslyVerified` | `internal/postgresstore/audit.go:30` | `(ctx context.Context, network, node string, since time.Time)` |
+| 4 `[ctx]` | `(*Store).RegisterNode` | `internal/postgresstore/store.go:472` | `(ctx context.Context, networkID, nodeID string, value json.RawMessage)` |
+| 4 `[ctx]` | `(*Store).PutNode` | `internal/postgresstore/store.go:549` | `(ctx context.Context, networkID, nodeID string, value json.RawMessage)` |
+
+#### `peerimeter-dashboard` (3)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 4 | `createClient (anonymous factory)` | `src/api.ts:85` | `(baseURL, key, authModeOrAllowInsecureHTTP, allowInsecureHTTP)` |
+| 4 | `drawEdge` | `src/ui/PeerHealthGraph.tsx:178` | `(context, edge, width, height)` |
+| 4 | `refresh` | `src/ui/useDashboardController.ts:175` | `(client, networkID, isCurrent, knownNetworks)` |
+
+### Test Helpers (Separate)
+
+Test helper functions with more than 3 parameters (all in Go `*_test.go` files, 4–5 parameters including `t *testing.T`).
+
+#### `peerimeter-agent` (9)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 5 | `writeManagedConfigFixture` | `internal/cli/multi_network_test.go:207` | `(t *testing.T, layout paths.Layout, id string, port int, addresses []string)` |
+| 5 | `buildAgentE2E` | `internal/cli/self_update_e2e_test.go:342` | `(t *testing.T, root, output, version, serverURL string)` |
+| 5 `[ctx]` | `waitForE2EVersion` | `internal/cli/self_update_e2e_test.go:436` | `(t *testing.T, ctx context.Context, executable, caPath, expected string)` |
+| 5 `[ctx]` | `waitForWindowsCommandVersion` | `internal/cli/self_update_e2e_test.go:458` | `(t *testing.T, ctx context.Context, command, caPath, expected string)` |
+| 5 | `serveMockAndroidVPNWithOptions` | `internal/platform/backend_androidvpn_linux_test.go:250` | `(t *testing.T, listener net.Listener, requestCount int, startedInitially, rejectStart bool)` |
+| 4 | `prepareE2EInstallation` | `internal/cli/self_update_e2e_test.go:283` | `(t *testing.T, oldBinary string, notices []byte, release map[string][]byte)` |
+| 4 | `makeWindowsE2EArchive` | `internal/cli/self_update_e2e_test.go:360` | `(t *testing.T, executable, notices, dll []byte)` |
+| 4 | `serveMockAndroidVPNWithState` | `internal/platform/backend_androidvpn_linux_test.go:246` | `(t *testing.T, listener net.Listener, requestCount int, startedInitially bool)` |
+| 4 | `serveMockAndroidVPNRequest` | `internal/platform/backend_androidvpn_linux_test.go:287` | `(connection net.Conn, requests chan ..., started *bool, rejectStart bool)` |
+
+#### `peerimeter-service` (1)
+
+| Args | Symbol | Location | Signature |
+| ---: | --- | --- | --- |
+| 4 | `newTestAPIWithHTTPS` | `internal/api/api_test.go:23` | `(t *testing.T, publicURL string, requireHTTPS bool, corsAllowedOrigins ...string)` |
+
+
+## Dynamic WireGuard Endpoint Health and Recovery Plan
+
+### Goal
+
+Keep managed WireGuard peers connected when a node's public IP address or NAT
+UDP port changes, and report whether the currently configured peer path has
+actually worked. The agent must distinguish a STUN-observed candidate endpoint
+from an endpoint verified by WireGuard traffic.
+
+This work remains direct WireGuard only. It does not add a relay, TURN, or a
+claim that every NAT/firewall combination can be traversed.
+
+### Current behavior and observed failure
+
+- `join` probes STUN using the configured WireGuard listen port and registers
+  the resulting public `IP:port` with the service.
+- A running WireGuard backend owns that UDP port. During `sync`, the agent
+  cannot bind it for STUN, so `refreshManagedRegistration` reuses the last
+  registered public endpoint.
+- Managed networks sync at startup and every five minutes by default. The
+  service updates a node's registration and peers receive changed endpoint
+  data at their next sync.
+- The `stun` command binds its own UDP socket. It cannot inspect or send STUN
+  through the active WireGuard socket using the current backend APIs. Its
+  observed mapping is only a candidate; NATs can assign a different external
+  port per socket or destination.
+- WireGuard reports handshake timestamps, counters, configured endpoints and
+  keepalive settings. A successful authenticated handshake confirms that a
+  peer path worked at that time. A STUN response or an open-looking UDP port
+  does not.
+- A stale handshake alone is not proof of failure when a peer is idle. Health
+  classification must account for recent sent/received traffic and the peer's
+  keepalive setting; when there is not enough evidence, report `unknown`.
+
+The observed Nix-on-Droid case has the local peer configured with
+`78.92.199.84:51821`, while a separate STUN socket reported
+`78.92.199.84:36990`. The peer has no handshake. This discrepancy is a strong
+signal to investigate, but the separate-socket result does not establish the
+WireGuard socket's actual external mapping. The current architecture cannot
+measure the exact active socket mapping without backend changes that expose or
+share that socket.
+
+### Design principles
+
+1. **Separate observation from verification.** Store the reported endpoint and
+   its observation time separately from peer-path health and last successful
+   handshake.
+2. **Verify with WireGuard.** A peer is reachable only after a recent valid
+   WireGuard handshake or a defined end-to-end probe over the tunnel. STUN
+   validates only that a STUN server returned a mapping.
+3. **Do not declare idle peers unhealthy.** Health is `unknown` without recent
+   traffic or an explicit probe opportunity. Do not restart a tunnel based
+   only on an old handshake timestamp.
+4. **Do not confuse sockets.** A separate STUN socket produces a candidate
+   mapping, not the active WireGuard mapping. The current OS backends do not
+   expose WireGuard's UDP socket to the agent: Linux kernel WireGuard owns it,
+   macOS uses WireGuard-Go's internal bind, Windows uses WireGuardNT, and the
+   Android app owns its VPN transport. Do not restart an interface just to
+   repeat a STUN probe unless later evidence shows that this is necessary and
+   the downtime is justified.
+5. **Preserve the last-known-good configuration.** If probing, registration,
+   peer-list retrieval, or tunnel reconciliation fails, restore or retain the
+   working configuration and retry with backoff.
+6. **Keep platform behavior explicit.** Linux kernel WireGuard, macOS embedded
+   WireGuard, Windows WireGuardNT, and the experimental Android VPN backend
+   have different ownership and restart semantics. Use the existing backend
+   seam; do not assume one platform's socket behavior applies to all.
+
+### Recommended architecture
+
+#### Endpoint observation, exchange, and verification
+
+Use three distinct endpoint states:
+
+1. **Candidate:** an address and port observed by STUN on a dedicated socket,
+   or a source address learned from an authenticated WireGuard packet. Record
+   its source and observation time. A STUN candidate may be destination-specific
+   and may not match the mapping used toward a peer.
+2. **Advertised:** the candidate published by the node to the service and
+   distributed to its peers. Preserve the last-known-good advertised value if
+   a new registration fails.
+3. **Verified:** a peer has recently completed a valid WireGuard handshake or
+   an explicit authenticated probe over the tunnel. This status is directional:
+   one node observing a handshake proves that direction worked, not that every
+   other peer can reach it.
+
+When a local underlay change occurs (or during bounded periodic candidate
+checks), take a fresh STUN observation on a dedicated socket without
+interrupting the active tunnel. Construct a WireGuard-reachable candidate
+rather than assuming the separate STUN socket's ephemeral port is usable by
+peers (for example, combine the observed public IP with the configured WireGuard
+listen port when direct/cone NAT behavior applies, and document that
+endpoint-dependent NATs where the active WireGuard port cannot be determined
+from a separate socket remain unsupported without active-socket probing).
+Publish it as a candidate, not as proven reachability. Keep any currently
+functioning (`healthy`) WireGuard endpoint active and do not replace it with an
+unvalidated candidate before verification; use the candidate for recovery only
+when the existing path needs recovery. When service peers receive a changed
+candidate for a path that needs recovery, coordinate a bounded UDP hole-punch
+attempt: both agents send WireGuard traffic toward the other's current
+candidate during an overlapping window, then use the authenticated
+handshake/result to decide whether the path works. The control plane supplies
+rendezvous and timing; it does not carry or relay tunnel packets.
+
+Investigate the least invasive supported way for each backend to cause
+outbound WireGuard handshake traffic to a peer after an endpoint update. Do
+not assume changing a configured endpoint immediately sends a handshake.
+Persistent keepalive is useful for maintaining an established NAT binding, but
+it is not endpoint discovery and does not by itself prove reachability. If a
+peer's normal traffic can trigger a handshake, use that result; otherwise
+specify a small authenticated tunnel probe before claiming that idle paths are
+actively checked.
+
+WireGuard's authenticated roaming behavior can update a peer's endpoint when
+valid packets arrive from a new source address. This is valuable evidence and
+may repair one direction automatically, but it cannot help if packets keep
+going to an obsolete endpoint and no valid packet reaches the peer. Endpoint
+exchange plus coordinated punching is the recovery path for that case.
+
+The runtime owner must serialize endpoint changes against ordinary sync,
+reconcile, stop, and shutdown. Preserve the last-known-good endpoint if a
+registration or peer update fails. Avoid tunnel restarts in the first
+implementation; revisit an active-socket probe or rebind only if candidate
+exchange and coordinated attempts are insufficient on supported networks.
+
+#### Health model
+
+Expose health as one of:
+
+- `healthy`: a successful handshake has been observed for the currently
+  configured endpoint within the configured verification window, or a
+  tunnel-level probe received a valid response. When the configured endpoint
+  changes, invalidate verification evidence from the previous endpoint and
+  require fresh verification before reporting the new endpoint `healthy`.
+- `degraded`: there is evidence of attempted traffic with no successful
+  handshake/response after the retry window.
+- `unknown`: insufficient evidence, including an idle peer with no active
+  probe.
+
+Keep the raw endpoint, `last_handshake`, sent/received counters, observation
+time, health state, and last recovery result available in `status`/`wg` output.
+Never label a peer healthy solely because its endpoint is present or a STUN
+probe succeeded.
+
+#### UDP hole punching and recovery trigger
+
+- Trigger endpoint re-observation on an underlay address/interface change.
+- Distribute changed candidates to the affected peers, then coordinate
+  simultaneous outbound WireGuard traffic within a short, bounded window. The
+  goal is to create compatible NAT mappings at both ends; it is best-effort.
+- For a peer with recent outbound traffic, classify the path as degraded only
+  after a configurable grace window and repeated failed verification attempts.
+- Do not mark unknown/idle peers degraded or restart their tunnels solely
+  because their handshake is old.
+- Enforce per-network cooldown, bounded retries, jitter, and cancellation on
+  stop/shutdown. Coalesce concurrent recovery requests.
+- Continue normal periodic service sync. Recovery is event/health driven and
+  must not restart every tunnel at every five-minute sync.
+- If a coordinated attempt fails, record that direct reachability could not be
+  verified. Do not silently fall back to a relay; relay support is out of scope.
+
+### Service contract
+
+The current registration document already carries `public_endpoint`, local
+addresses and `listen_port`. Preserve that contract initially and add metadata
+for endpoint source/time and revision only if existing timestamps are
+insufficient. The service should distribute a changed candidate promptly
+enough for a coordinated attempt; the current five-minute sync cadence may
+make that recovery slow, so evaluate a versioned invalidation/push signal as
+part of this work.
+
+Do not store a service-side `healthy` claim based on an agent's own STUN
+result. Peer-path verification is directional and must come from a successful
+WireGuard handshake or an explicit peer probe. If faster coordination is
+needed, add a small versioned endpoint revision/invalidation mechanism; do not
+add MQTT solely as a shortcut. The rendezvous service coordinates outbound
+attempts but does not proxy or relay WireGuard packets.
+
+#### Audit trail for agent sync and peer coordination
+
+The service must retain a chronological, queryable event trail so an operator
+can reconstruct what happened to a node and to a specific peer relationship.
+Record structured events for at least:
+
+- agent registration, sync start/result, and rejected or failed sync;
+- public endpoint candidate changes, including old/new endpoint, observation
+  source, revision, and timestamp;
+- peer-list/config revision delivered to each agent;
+- a pairing or coordinated hole-punch attempt requested, delivered, started,
+  retried, timed out, or cancelled;
+- peer-reported handshake/probe result, with reporting node, remote peer,
+  direction, timestamp, and observed endpoint/revision;
+- health-state transitions (`unknown`, `healthy`, `degraded`) and the evidence
+  that caused the transition;
+- recovery actions and their result, including endpoint refresh and
+  configuration reconciliation.
+
+Each event should include stable `network_id`, `node_id`, and, when applicable,
+both peer IDs plus an attempt/correlation ID. Store event time in UTC and keep
+server receipt time separately when agent clocks may differ. Make it possible
+to query a node's sync timeline and a peer-pair timeline independently, then
+correlate them by endpoint revision and attempt ID. The event trail is
+diagnostic history, not the source of truth for current registrations or
+health.
+
+Never record private keys, enrollment tokens, API credentials, full request
+bodies, or unrelated personal data. Bound event retention and query ranges;
+define indexes for network/node/time and network/peer-pair/time. The service
+should distinguish an event reported by an agent from a fact independently
+observed by the service, and should not label an unverified report as a
+successful connection.
+
+### Implementation phases
+
+#### Phase 1 — Health semantics and test seams
+
+- Define health classification from handshake age, traffic counters, and
+  keepalive configuration.
+- Add a deterministic clock and fake runtime snapshots for unit tests.
+- Add status fields for endpoint observation and health without exposing
+  private keys or enrollment tokens.
+- Verify idle peers remain `unknown` and do not trigger recovery.
+- Define the structured event schema and correlation IDs for agent sync,
+  endpoint changes, pairing attempts, peer verification, and health changes.
+
+#### Phase 2 — Candidate endpoint refresh and coordination
+
+- Refresh a candidate mapping on underlay changes using a separate STUN socket;
+  label it as a candidate rather than verified endpoint.
+- Update the managed node registration and deliver an endpoint revision to
+  affected peers.
+- Add a serialized, bounded coordination window in which peers send outbound
+  WireGuard traffic toward each other's candidate endpoints.
+- Preserve the last-known-good advertised endpoint on service or peer-update
+  failures. Static mode remains offline and unchanged.
+- Define backend-specific ways to cause an outbound handshake/probe without
+  rewriting an OS-owned WireGuard socket. Document unsupported cases.
+- Persist service audit events for sync outcomes, endpoint revisions, peer
+  update delivery, and coordination attempt lifecycle.
+
+#### Phase 3 — Health-triggered recovery
+
+- Wire the health classifier into the managed daemon runtime.
+- Trigger endpoint refresh and coordinated punching after an underlay change
+  or evidence of failed active traffic, with cooldown and bounded retry
+  behavior. Also run a bounded periodic candidate check (without restarting
+  idle tunnels) so that public IP changes occurring while peers are idle and
+  without a local interface change are still detected and eventually
+  re-registered; note that a separate STUN socket cannot observe silent NAT port
+  remaps of the active WireGuard socket when the public IP is unchanged, so
+  detecting those remaps requires future active-socket probing or re-join.
+- Verify each directional path using actual WireGuard handshakes or an
+  explicit authenticated tunnel probe.
+- Report recovery attempts, results, and last verified handshake in status and
+  structured logs, without logging secrets.
+- Provide service queries/API output that reconstructs one agent's timeline or
+  one peer-pair's timeline from the persisted events.
+
+#### Phase 4 — Native and NAT validation
+
+- Add Linux tests using network namespaces and a controlled STUN server where
+  available.
+- Add macOS and Windows native backend tests for endpoint reconciliation and
+  outbound verification attempts.
+- Verify Nix-on-Droid app-owned VPN behavior on a physical device and extend
+  its versioned protocol only if needed to update endpoints or cause a
+  coordinated outbound attempt. No tunnel stop/start should be assumed.
+- Exercise public-IP changes, NAT port remapping, blocked UDP, STUN failure,
+  service outage, duplicate endpoint conflict, process shutdown, and rollback.
+- Record the mixed-OS/NAT test topology and outcomes. Unit/fake tests alone do
+  not verify NAT traversal.
+
+### Acceptance criteria
+
+- A changed public IP or candidate NAT port is eventually re-registered
+  without requiring a manual `join`, without routinely stopping the tunnel.
+- Other managed peers receive the refreshed endpoint and reconcile it.
+- Peers make a coordinated best-effort outbound attempt after receiving changed
+  candidates.
+- A peer is marked healthy only after an actual successful WireGuard path
+  verification; STUN success alone never counts.
+- Idle peers do not cause disruptive restarts.
+- Failed probe or service update leaves the last-known-good advertised endpoint
+  intact and reports that the new candidate remains unverified.
+- Recovery is serialized, cancellable, rate-limited, and covered by unit and
+  platform tests.
+- Operators can trace an agent sync and every affected peer-pair attempt in
+  chronological order, with correlation IDs and endpoint revisions.
+- Event records identify whether a result came from an agent report or direct
+  service observation and contain no credentials or private key material.
+- Static configurations remain offline and unchanged.
+- Documentation states that symmetric NATs, restrictive firewalls, or
+  unsupported platform socket behavior can still prevent direct connectivity.
+
+### Risks and open decisions
+
+- **Candidate versus active mapping:** The current backends do not expose the
+  active WireGuard UDP socket to the agent. Separate-socket STUN may report a
+  different mapping, especially with endpoint-dependent NAT. Treat it as a
+  candidate and verify with WireGuard traffic. Only consider an active-socket
+  integration after evaluating the maintenance and platform cost.
+- **Verification window:** Select the initial grace and retry intervals from
+  observed WireGuard handshake behavior and integration tests; do not equate
+  the 25-second persistent keepalive interval with a required handshake
+  interval.
+- **NAT mapping semantics:** STUN and peer destinations can receive different
+  mappings under symmetric NAT. A successful STUN result may still fail at
+  peers; require WireGuard verification and document that limitation.
+- **Endpoint propagation delay:** Existing peers discover updates on their next
+  service sync (five minutes by default). Decide later whether to add an
+  authenticated push/invalidation mechanism.
+- **Android control:** The Android app owns its VPN socket. Agent-side Linux
+  assumptions must not be used; define explicit app IPC operations and consent
+  to any short reconnect window.
+- **Hole-punch semantics:** Decide how each backend can trigger outbound
+  handshake traffic after a peer update. A config endpoint update may not
+  generate traffic by itself. A paired timing window is needed when both NATs
+  must observe outbound packets before accepting inbound traffic.
+- **Active verification:** Decide whether a handshake caused by normal traffic
+  is sufficient for the first version or whether to add a small authenticated
+  tunnel probe so idle paths can be checked without user traffic.
+
+### Out of scope
+
+- TURN, relay, or guaranteed NAT traversal.
+- Declaring raw UDP port scans or STUN observations as proof that WireGuard is
+  reachable.
+- Restarting every interface on every scheduled sync.
+- Automatically changing a static/offline peer's endpoint through the service.
+
+### References
+
+- [WireGuard: Known Limitations](https://www.wireguard.com/known-limitations/)
+  describes authenticated roaming and endpoint updates from received packets.
+- [WireGuard: Quick Start](https://www.wireguard.com/quickstart/) documents
+  `PersistentKeepalive` as a way to keep a NAT/firewall mapping alive.
+- [RFC 8489: STUN](https://www.rfc-editor.org/rfc/rfc8489.html) says STUN can
+  discover a mapped address and assist traversal, but is not traversal by
+  itself.
+- [RFC 5128: P2P Communication across NATs](https://www.rfc-editor.org/rfc/rfc5128.html)
+  describes UDP hole punching and its failure with endpoint-dependent NATs.
+
+
+## Peerimeter WireGuard backend for Nix-on-Droid
+
+### Goal
+
+Make the existing `pma` commands able to manage a WireGuard tunnel through a
+VPN service hosted by the Nix-on-Droid Android app. Keep the current native
+backend as the default outside Nix-on-Droid and preserve existing behavior on
+Linux, macOS and Windows.
+
+The ordinary Linux build of the CLI runs inside Nix-on-Droid's proot
+environment. It selects the backend at runtime from environment variables and
+communicates with the Android app through a versioned local socket protocol
+when Android VPN mode is selected. No separate Android build is required. The
+Android app owns the Android `VpnService`, its TUN descriptor and the
+WireGuard userspace backend.
+
+### Implementation status (2026-12-02)
+
+- The agent side is implemented and merged in
+  [peerimeter-agent PR #115](https://github.com/peerimeter/peerimeter-agent/pull/115).
+  It selects `android-vpn` from `TERMUX_APP__PACKAGE_NAME=com.termux.nix` by
+  default, supports the explicit `PEERIMETER_WG_BACKEND` override, and uses the
+  version-1 `peerimeter-vpn-v1` abstract Unix socket. The Go client validates
+  the peer UID, bounds newline-delimited JSON messages to 64 KiB, and sends
+  `START`, `STATUS` and `STOP` requests. Tunnel-session cleanup includes a
+  session ID; the explicit `pma stop` command sends an empty session ID, which
+  the app accepts as an unscoped stop for the requested network. Mock-socket
+  tests cover the client lifecycle and backend selection. Agent CI passed on
+  Linux, macOS and Windows, as well as package cross-compilation and the
+  required `check`.
+- The app-side WireGuard implementation is in open
+  [PR #4](https://github.com/zerosuxx/nix-on-droid-app/pull/4), based on the
+  open DNS-forwarder [PR #3](https://github.com/zerosuxx/nix-on-droid-app/pull/3),
+  which in turn is stacked on open [PR #2](https://github.com/zerosuxx/nix-on-droid-app/pull/2).
+  PR #4 adds the app-owned VPN controller and WireGuard tunnel library, consent
+  handling, foreground operation, tunnel cleanup, and live peer state. Its CI
+  APK build passed. The current PR head additionally reports live peer
+  endpoints, bridges the agent userspace WireGuard TUN, and waits for a prior
+  tunnel to release before startup. Both latest Release build checks passed on
+  2026-12-02 (runs [46879818993](https://github.com/zerosuxx/nix-on-droid-app/actions/runs/46879818993)
+  and [46880713888](https://github.com/zerosuxx/nix-on-droid-app/actions/runs/46880713888)).
+  The app checks the connecting local socket client's UID against its own app
+  UID. PR #4 remains open and targets `feat/local-dns-forwarder`; the full app
+  PR stack is not merged. It does not yet expose capability-gated live peer
+  endpoint updates, and no physical-device VPN lifecycle verification is
+  recorded.
+- PR #3 implements the app's local DNS forwarder and reads
+  `/data/data/com.termux.nix/files/usr/etc/custom_hosts`; its CI APK build
+  passed. It serves localhost at `127.0.0.1:2053`; Nix-on-Droid must point
+  `/etc/resolv.conf` at `127.0.0.1` and use proot's `-p` port rewrite. This is
+  separate from the VPN service and does not authenticate other local apps
+  that can query the loopback listener. Android versions below 10 do not start
+  this forwarder; on those devices, do not leave localhost as the only
+  nameserver. Restore the Nix-on-Droid-provided resolver configuration or set
+  `/etc/resolv.conf` to a DNS server reachable on the active network.
+- An earlier installed feasibility APK confirmed that the app socket could be
+  reached with `PING`. The current PR #4 APK has not yet completed a physical
+  device test of VPN consent, tunnel startup, peer traffic, restart, stop,
+  revocation or conflict with another VPN. Those remain end-to-end work.
+- The actual availability of `TERMUX_APP__PACKAGE_NAME` in interactive,
+  non-interactive and launcher contexts has not yet been recorded. The agent's
+  selection behavior is covered by Go tests, but those tests do not establish
+  that the marker is exported by every Nix-on-Droid invocation context.
+
+The PR stack currently targets the previous feature branch at each step:
+##2 targets `master`, #3 targets `feat/termux-api`, and #4 targets
+`feat/local-dns-forwarder`. Merge #2 into `master`; then retarget #3 to
+`master` and merge it. Retarget #4 to `master` after #3 merges, then merge it.
+Build/install the APK from the resulting `master` and finish physical-device
+verification before calling the integration complete.
+
+### Repositories and starting point
+
+- Nix-on-Droid app repository: `zerosuxx/nix-on-droid-app`
+- App work is currently split across the stacked PRs described above; base
+  implementation branches are `feat/termux-api`, `feat/local-dns-forwarder`
+  and `feat/wireguard-vpn`.
+- Peerimeter CLI repository: `~/projects/peerimeter/peerimeter-agent`
+- Keep commits and pull requests separate for the app and agent repositories.
+
+The DNS forwarder in PR #3 and VPN service in PR #4 are separate app
+integrations under `com.termux.nix`. The forwarder resolves DNS through
+Android's resolver and custom hosts file; it is not the VPN tunnel transport.
+
+### Backend selection
+
+Use the Nix-on-Droid package-name variable for automatic selection, with an
+explicit backend variable taking precedence:
+
+```text
+TERMUX_APP__PACKAGE_NAME=com.termux.nix  -> default android-vpn
+otherwise                                  -> default native
+PEERIMETER_WG_BACKEND=native|android-vpn   -> explicit override
+```
+
+- `PEERIMETER_WG_BACKEND=native`: use the current platform-native backend,
+  even when running in Nix-on-Droid.
+- `PEERIMETER_WG_BACKEND=android-vpn`: use the app's VPN service over the
+  local socket, even if the package-name marker is absent.
+- If the backend variable is unset or empty and the package-name marker is
+  exactly `com.termux.nix`, default to `android-vpn`.
+- If the backend variable is unset or empty and the package-name marker is
+  absent or has another value, default to `native` and preserve current
+  behavior. An explicitly empty variable is treated as unset by the current
+  agent implementation.
+- Any other value: fail early with an actionable error listing the supported
+  values.
+- An explicit `android-vpn` selection with no compatible app/socket must fail
+  clearly; do not silently fall back to native Linux netlink in proot.
+
+Investigate `TERMUX_APP__PACKAGE_NAME=com.termux.nix` as an environment marker
+for the Nix-on-Droid shell. Check whether it is present and unchanged in an
+interactive shell, a non-interactive `pma` invocation, and any service or
+launcher context used by the app. Do not assume `TERMUX_VERSION` identifies
+Nix-on-Droid. `PEERIMETER_WG_BACKEND` always overrides automatic selection.
+
+If the marker is absent in one of the required contexts, decide whether to
+export it deliberately from the Nix-on-Droid app or set the backend in the
+Nix-on-Droid shell configuration. Do not add implicit backend switching based
+only on `$PREFIX` or filesystem paths.
+
+### Proposed architecture
+
+```text
+pma run / daemon / status / wg / stop
+        |
+        | selected by environment (native default outside Nix-on-Droid)
+        v
+Peerimeter Go Android-VPN backend (Linux binary in proot)
+        |
+        | versioned, local Unix-domain socket protocol
+        v
+Nix-on-Droid app IPC server
+        |
+        +--> Activity requests Android VPN consent when needed
+        +--> foreground VpnService owns the TUN descriptor and lifecycle
+        +--> WireGuard Android tunnel library configures peers and reports state
+```
+
+The Android service, not the CLI process, owns the long-lived tunnel. `run` and
+`daemon` must be able to wait for or observe service state without being the
+process that keeps the TUN descriptor alive. The existing CLI backend/session
+boundary should remain the agent-side seam; select the Android-VPN backend
+from `PEERIMETER_WG_BACKEND` and `TERMUX_APP__PACKAGE_NAME` before any native
+Linux backend operation.
+
+Use the dedicated abstract Unix socket `peerimeter-vpn-v1`; do not overload
+DNS-forwarder requests or expose arbitrary shell-command execution through
+the VPN socket. The current version-1 protocol uses request IDs, bounded,
+newline-delimited JSON, structured errors and session IDs for stop ownership.
+Both sides must validate inputs and never log private keys or enrollment
+tokens. The agent checks the server's peer UID against its own effective UID.
+
+Suggested initial operations:
+
+- `START`: start a configured Peerimeter network or update it within the same
+  app session. The app supports same-session updates, but the merged agent
+  currently rejects changed peer or interface configuration before sending an
+  update. Until agent reconciliation supports this, stop and restart the tunnel
+  after changing its configuration.
+- `STATUS`: return service/tunnel state and selected network/interface details.
+- `WG`: return WireGuard peer state needed by `pma wg` (handshakes, byte
+  counters, endpoints and allowed IPs).
+- `STOP`: stop the Peerimeter-owned tunnel and close the TUN descriptor.
+- `PING` or `INFO`: protocol/version and service readiness handshake.
+
+The app must use Android's VPN consent flow before establishing the TUN,
+declare a `VpnService` protected by `BIND_VPN_SERVICE`, run as a foreground
+service while connected, and protect the WireGuard transport socket from
+routing back into its own VPN. The implementation must safely handle process
+death, service restart, socket disconnects, repeated start/stop requests and
+Android revoking VPN consent.
+
+### Command behavior
+
+- `pma run`: validate the existing Peerimeter config, send `START`, surface the
+  Android consent flow when required, then report service/tunnel startup
+  failures clearly. Preserve foreground command semantics while the app
+  service owns the actual tunnel lifecycle.
+- `pma daemon`: request persistent service operation and observe its state;
+  do not rely on the proot daemon process staying alive to keep the tunnel up.
+- `pma status`: query the app service and display disconnected, starting,
+  connected, permission-required and unavailable states distinctly. The current
+  app reports `permission_required` while VPN consent is pending; it does not
+  expose a distinct `starting` state yet, so add that state if this distinction
+  remains part of the CLI contract.
+- `pma wg`: query real WireGuard peer state from the service. Do not fabricate
+  data from the configured YAML.
+- `pma stop`: stop only the Peerimeter tunnel owned by this integration.
+- `native` backend: all commands retain their current platform-native paths.
+
+Android permits only one active VPN interface per user/profile. The initial
+implementation should support one Peerimeter tunnel and reject multiple
+simultaneous configured networks with a clear explanation. It must not silently
+replace another VPN. Document that starting this service may deactivate an
+existing VPN such as Twingate.
+
+### Implementation phases
+
+#### 1. Environment and feasibility spike — partially complete
+
+- Inspect the current app integration and socket server implementation.
+- Record whether `TERMUX_APP__PACKAGE_NAME` is present in the shell and command
+  contexts listed above, including its exact value.
+- The earlier feasibility APK confirmed socket `PING` reachability from the
+  proot process. Reconfirm it with the merged PR stack and record the exact
+  device/app build when doing the final device test.
+- PR #4 selects and integrates the WireGuard Android tunnel library; verify
+  its API-level and license implications as part of app review and release.
+- Verify the Android consent and foreground-service lifecycle on a physical
+  device. Record the active-VPN conflict behavior.
+- The automatic selector is already implemented in the agent; record whether
+  the package marker is present in each actual shell/launcher context before
+  relying on automatic selection in the released Nix-on-Droid profile.
+
+#### 2. App-side VPN service and IPC — implemented in open PR #4; pending merge/device verification
+
+- Add the VPN service, required manifest declarations and consent activity
+  handling in the temporary Nix-on-Droid checkout.
+- Add a dedicated local socket API with versioned request/response schemas.
+- Add start, status, WireGuard status, stop and readiness operations.
+- Add a distinct `starting` status for a pending consent/start flow; the current
+  app reports `permission_required` during that period.
+- Integrate a pinned WireGuard Android tunnel-library version; keep private
+  material in memory where possible and redact it from all app/CLI logs.
+- Start with one tunnel and provide deterministic cleanup on stop, failure,
+  revocation and service destruction.
+- Add JVM/unit tests for protocol parsing, validation, permission outcomes and
+  lifecycle transitions; build the APK and perform a physical-device smoke
+  test.
+
+#### 3. Peerimeter CLI backend selection and IPC client — merged in agent PR #115; pending end-to-end verification
+
+- Add parsing and validation for `PEERIMETER_WG_BACKEND`; use
+  `TERMUX_APP__PACKAGE_NAME=com.termux.nix` to select `android-vpn` when no
+  explicit backend is set, otherwise default to `native`.
+- Keep the existing standard Linux build and select its backend at runtime;
+  do not add a separate `GOOS=android` build.
+- Add a Go IPC client with deadlines, protocol version negotiation, bounded
+  messages, structured errors and no secret-bearing debug output.
+- Adapt the Peerimeter configuration and key material to the app protocol
+  without changing the existing native backend's behavior.
+- Route `run`, `daemon`, `status`, `wg` and `stop` through the selected backend.
+- Ensure Android-VPN selection fails closed when the app service is absent or
+  incompatible; never fall back to Linux netlink.
+- Add Go tests with a fake Unix socket server for selection, protocol errors,
+  connection loss, retries where safe, and command behavior.
+- Resolve the remaining lifecycle mismatch: clean agent shutdown currently
+  calls `session.Close`, which sends a session-scoped `STOP` and stops the
+  app-owned tunnel. If the tunnel must survive CLI exit, change Android session
+  cleanup to detach without stopping it; preserve the explicit `pma stop`
+  command's unscoped `STOP` behavior. Verify both paths on device.
+
+#### 4. Packaging and end-to-end verification — in progress
+
+- Use the standard `aarch64-linux` `pma` build in the Nix-on-Droid
+  environment; no separate Android build is required.
+- Verify automatic backend selection from the package-name marker and explicit
+  `native`/`android-vpn` overrides.
+- Verify on a physical Android device: first-time consent, start, app/service
+  restart, `status`, `wg`, stop, revoked permission, absent app, malformed
+  socket messages and coexistence/conflict with another VPN.
+- Verify normal Linux behavior with the variable unset and with
+  `PEERIMETER_WG_BACKEND=native` explicitly set.
+- Document setup, permissions, limitations and troubleshooting in both
+  repositories where appropriate.
+
+### Security and compatibility requirements
+
+- The app must reject socket clients unless Android peer credentials identify
+  the Nix-on-Droid app UID; fail closed if client credentials are unavailable
+  or do not match. The agent separately checks that the server UID matches its
+  own effective UID. Do not treat an abstract socket name as a permission
+  boundary.
+- Validate network IDs, interface addresses, routes, peers and protocol
+  versions on both sides. Never accept a request to execute arbitrary commands.
+- Never write private keys or enrollment tokens to logs, crash reports, socket
+  diagnostics or world-readable temporary files.
+- Keep the VPN transport socket outside the VPN to prevent routing loops.
+- Handle Android's single-VPN behavior explicitly and do not claim simultaneous
+  operation with another VPN app.
+- Preserve the native backend and its existing tests/builds unchanged when the
+  new backend is not selected.
+
+### Acceptance criteria
+
+- [ ] The behavior of `TERMUX_APP__PACKAGE_NAME` is verified in each relevant
+      Nix-on-Droid shell/launcher context and recorded.
+- [ ] `TERMUX_APP__PACKAGE_NAME=com.termux.nix` selects `android-vpn` by
+      default; other or missing values select `native` by default.
+- [ ] `PEERIMETER_WG_BACKEND` accepts only `native` and `android-vpn` and
+      overrides automatic selection in either direction.
+- [ ] The standard Linux build runs in proot and selects either backend at
+      runtime; no separate Android build is needed.
+- [ ] `android-vpn` uses the app socket and fails clearly if the app service is
+      absent, incompatible or permission is denied; there is no netlink fallback.
+- [ ] `run`, `daemon`, `status`, `wg` and `stop` operate against the actual
+      service-owned WireGuard tunnel.
+- [ ] The tunnel survives CLI exit and is cleaned up when explicitly stopped
+      or when the Android VPN service is revoked/destroyed.
+- [ ] Private keys and tokens never appear in logs or diagnostics.
+- [ ] The single-active-VPN limitation and one-tunnel initial scope are
+      documented and enforced.
+- [ ] Go unit tests, Android app tests/build, native Linux checks and physical
+      device smoke tests pass; exact device/API level and commands are recorded.
+
+### Known constraints and open decisions
+
+- Whether `TERMUX_APP__PACKAGE_NAME=com.termux.nix` is exported into the
+  Nix-on-Droid shell is unverified. Check and record it in interactive,
+  non-interactive and launcher contexts before relying on automatic selection.
+- The IPC transport is now the abstract Unix socket `peerimeter-vpn-v1`, and
+  an earlier feasibility APK confirmed `PING` reachability from proot. Recheck
+  reachability with the merged app build; full tunnel behavior is not yet
+  verified on device.
+- Review the exact WireGuard Android tunnel-library version, license and API
+  level compatibility in app PR #4 before that dependency is released.
+- Decide whether CLI `run` blocks until stop or returns after the service
+  reports connected; preserve documented CLI semantics where practical.
+- Decide how to map multiple Peerimeter networks to Android's one VPN
+  interface after the single-network MVP is verified.
+
+### References
+
+- [Nix-on-Droid README](https://github.com/nix-community/nix-on-droid/blob/master/README.md)
+  — app/proot overview and distinction from the Termux distribution.
+- [Nix-on-Droid configuration options](https://nix-community.github.io/nix-on-droid/nix-on-droid-options.html)
+  — session environment variables.
+- [Android VPN developer guide](https://developer.android.com/develop/connectivity/vpn)
+  and [VpnService API](https://developer.android.com/reference/android/net/VpnService.html)
+  — consent, service lifecycle, TUN setup and active-VPN constraints.
+- [WireGuard Android repository](https://github.com/WireGuard/wireguard-android)
+  — Android tunnel library and userspace backend.
+- [Nix-on-Droid app PR #3](https://github.com/zerosuxx/nix-on-droid-app/pull/3)
+  — current local DNS-forwarder integration pattern and starting branch.
