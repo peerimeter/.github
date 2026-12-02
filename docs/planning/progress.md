@@ -773,3 +773,60 @@ for the narrower UX change that makes foreground tunnel startup opt-in via
 or multi-network lifecycle control. Its required CI and CodeRabbit review were
 still running at the time of this tracker update; auto-merge is enabled under
 branch protection.
+
+## Opt-in userspace WireGuard bind with STUN multiplex — 2026-12-02
+
+Agent PR [#123](https://github.com/peerimeter/peerimeter-agent/pull/123) adds
+an opt-in userspace WireGuard engine with a custom `conn.Bind` that shares its
+active UDP socket between WireGuard packets and STUN mapping checks. The bind
+matches STUN responses by transaction ID and server, consumes those responses,
+and forwards other datagrams to WireGuard. `PEERIMETER_WG_ENGINE=auto` preserves
+the previous backend defaults: Linux kernel WireGuard, Windows WireGuardNT,
+macOS's existing userspace backend with `StdNetBind`, and Android's legacy
+app-managed userspace backend. Explicit `userspace` enables the shared STUN
+bind. Android requires `PEERIMETER_WG_BACKEND=android-vpn` and the updated
+companion app.
+
+The engine includes Linux TUN, macOS utun, Windows Wintun and Android
+VpnService TUN-FD backends. The Windows package pins and verifies Wintun and
+documents the one-time installer migration for existing installations.
+Android's TUN-FD bridge was pushed to existing nix-on-droid PR #4 at
+`5f87661f`; it is not a separate app PR. The app's Java build was unavailable
+locally because no JDK was installed. Its first CodeRabbit review's two
+START/descriptor lifecycle findings were fixed. A follow-up review ended with
+a WebSocket error and returned no findings.
+
+The agent implementation is commit `0f81838` on PR #123, merged at `363effd`
+on 2026-12-02. Its service contract dependency is service PR
+[#42](https://github.com/peerimeter/peerimeter-service/pull/42), merged at
+`0076c68` from `ef29a11` (initial implementation `9272986`). PostgreSQL-backed
+enrollment accepts and stores `wireguard_socket_stun` candidates, which remain
+unverified and may be republished for offer freshness. Verified peer-health
+observations separately update the effective peer endpoint; publishing a
+candidate alone does not prove connectivity. Candidate registration returns
+HTTP 503 with file-backed storage. Service PR #43 subsequently fixed
+registration of active WireGuard STUN candidates and merged at `a976540`;
+its required CI checks passed.
+
+Validation for agent commit `0f81838`: the two local-fixture STUN integration
+tests passed on Linux with `CGO_ENABLED=0`; full builds passed for Linux,
+Android/arm64, Windows/amd64 and Darwin/arm64 with `CGO_ENABLED=0`; formatting,
+Python syntax compilation and `git diff --check` passed. A named CI step runs
+the shared-bind integration tests on the Linux, macOS and Windows native
+matrix. The PR's Linux, macOS, Windows, and cross-compile CI jobs all passed.
+The test starts an actual wireguard-go `Device` with an in-memory
+netstack TUN and checks that STUN observes the configured ListenPort; a second
+case checks STUN response demultiplexing and delivery of a non-STUN datagram.
+Local race testing was unavailable because the host has no GCC/CGO compiler.
+After service CI
+identified an endpoint cooldown integration-test assertion that used a
+different candidate endpoint, the test was corrected at `ef29a11` to retry an
+unchanged candidate. Service PR #42's required CI checks passed before merge.
+
+An independent read-only subagent review of agent commit `0f81838` found and
+verified the fix for an initial ListenPort bug; its follow-up review found no
+remaining blockers. The reviewer model was not surfaced by the collaboration
+runtime. No live public STUN/NAT test or native userspace tunnel runtime test
+on Windows, macOS or Android has run. Hosted CI passed, but native runtime and
+live NAT behavior on those platforms remain unverified; this is not a
+platform-completion claim.
