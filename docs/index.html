@@ -94,8 +94,8 @@
       </section>
       <aside class="release-panel" aria-label="Latest releases">
         <div class="release-intro"><div class="release-kicker"><span class="release-dot" aria-hidden="true"></span>Latest releases</div><h2>What’s new</h2><p>Current stable versions from GitHub.</p></div>
-        <a class="release-item" data-release="agent" href="https://github.com/peerimeter/peerimeter-agent/releases/latest"><span class="release-name">Agent</span><span class="release-version"><span data-version>Checking…</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a>
-        <a class="release-item" data-release="service" href="https://github.com/peerimeter/peerimeter-service/releases/latest"><span class="release-name">Service</span><span class="release-version"><span data-version>Checking…</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a>
+        <a class="release-item" data-release="agent" href="https://github.com/peerimeter/peerimeter-agent/releases/latest"><span class="release-name">Agent</span><span class="release-version"><span data-version>See releases</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a>
+        <a class="release-item" data-release="service" href="https://github.com/peerimeter/peerimeter-service/releases/latest"><span class="release-name">Service</span><span class="release-version"><span data-version>See releases</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a>
       </aside>
       <section class="hero" style="padding:4px 0 32px">
         <p class="lead">Peerimeter connects your Linux, macOS and Windows machines in a direct WireGuard mesh. Run the agent on each machine, and use the self-hosted service and dashboard to manage networks and peers.</p>
@@ -147,6 +147,7 @@ curl -fsS "$SERVICE_URL/api/v1/join-bundle?network_id=home" \
     Object.entries(releases).forEach(async ([name, repository]) => {
       const link = document.querySelector('[data-release="' + name + '"]');
       const version = link.querySelector('[data-version]');
+      version.textContent = 'Checking…';
       try {
         const response = await fetch('https://api.github.com/repos/peerimeter/' + repository + '/releases/latest', {
           headers: { Accept: 'application/vnd.github+json' }
