@@ -31,6 +31,17 @@
     .actions { display:flex; justify-content:center; gap:12px; flex-wrap:wrap; }
     .button { display:inline-block; padding:11px 18px; border:1px solid #54336d; border-radius:10px; background:#20152d; color:white; text-decoration:none; font-weight:650; }
     .button.primary { border:0; background:linear-gradient(100deg,#ed218a,#8d35e8); }
+    .progress-panel { margin:0 0 42px; padding:20px 22px; border:1px solid #493355; border-radius:16px; background:linear-gradient(120deg,#191421,#100e18 72%); }
+    .progress-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .progress-heading h2 { margin:3px 0 0; }
+    .progress-kicker { margin:0; color:#d7b4ef; font-size:.75rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+    .progress-value { color:#f4c7ff; font-size:1.55rem; font-weight:760; letter-spacing:-.04em; }
+    .project-progress { display:block; width:100%; height:12px; margin:15px 0 9px; overflow:hidden; appearance:none; border:0; border-radius:999px; background:#30273d; }
+    .project-progress::-webkit-progress-bar { border-radius:999px; background:#30273d; }
+    .project-progress::-webkit-progress-value { border-radius:999px; background:linear-gradient(90deg,var(--pink),var(--purple)); }
+    .project-progress::-moz-progress-bar { border-radius:999px; background:linear-gradient(90deg,var(--pink),var(--purple)); }
+    .progress-note { margin:0; color:var(--muted); font-size:.88rem; }
+    .progress-link { display:inline-block; margin-top:10px; font-size:.9rem; font-weight:650; }
     .release-panel { position:relative; display:grid; grid-template-columns:minmax(170px,.8fr) repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch; margin:0 0 42px; padding:18px; overflow:hidden; border:1px solid #493355; border-radius:16px; background:radial-gradient(ellipse at 0 0,rgba(168,51,255,.16),transparent 55%),linear-gradient(120deg,#191421,#100e18 72%); }
     .release-panel:before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:linear-gradient(var(--pink),var(--purple)); }
     .release-intro { align-self:center; padding:0 8px 0 6px; }
@@ -91,6 +102,18 @@
           <a class="button primary" href="https://agent.peerimeter.app/">Install the agent</a>
           <a class="button" href="https://service.peerimeter.app/">Set up the service</a>
         </div>
+      </section>
+      <section class="progress-panel" aria-labelledby="project-progress-title">
+        <div class="progress-heading">
+          <div>
+            <p class="progress-kicker">Project status</p>
+            <h2 id="project-progress-title">Roadmap progress</h2>
+          </div>
+          <strong class="progress-value">50%</strong>
+        </div>
+        <progress class="project-progress" value="50" max="100" aria-label="Peerimeter roadmap progress">50%</progress>
+        <p class="progress-note">Estimate across 9 equally weighted phases: 3 complete, 3 in progress, and 3 not started. Each in-progress phase counts as half.</p>
+        <a class="progress-link" href="https://github.com/peerimeter/.github/blob/main/docs/planning/progress.md">See the progress tracker</a>
       </section>
       <aside class="release-panel" aria-label="Latest releases">
         <div class="release-intro"><div class="release-kicker"><span class="release-dot" aria-hidden="true"></span>Latest releases</div><h2>What’s new</h2><p>Current stable versions from GitHub.</p></div>

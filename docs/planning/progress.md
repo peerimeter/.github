@@ -13,6 +13,49 @@
 - **Repositories:** `peerimeter-agent` (Phases 0–2 complete; concurrent managed-network runtime implemented); `peerimeter-service` (Phase 3 API, node registration, GitHub team SSO); `peerimeter-dashboard` (Phase 5 API-key and GitHub SSO UI). Three independent Git repositories plus this shared `.github` planning/configuration repository.
 - **Next action:** Complete revocable enrollment/leave, durable per-device credentials, and service-side revision/recovery behavior; add account roles, topology and diagnostics to the dashboard; finish hosting documentation. Production GitHub SSO and PostgreSQL persistence are implemented. Supabase-hosted integration and mixed-OS/NAT recovery remain unverified. Switching file data to PostgreSQL requires an operator-managed export/import.
 
+## Planning reconciliation — 2026-12-02
+
+Consolidated the Android endpoint recovery, Clean Code argument-count audit,
+dynamic endpoint health/recovery, and Nix-on-Droid WireGuard plan documents
+into [`additional-plan.md`](additional-plan.md), removing the four redundant
+standalone files. Completion is tracked at the subtask level so completed
+agent work is not confused with unfinished app or end-to-end work.
+
+- **Clean Code F1 audit:** the user reports that all High (8+) and Medium
+  (6–7) findings have been fixed across the agent and service. Those tiers are
+  marked complete in the additional requirements; Low (4–5) findings and a
+  refreshed count/location audit remain open. No code change or test run was
+  part of this planning update.
+- **Nix-on-Droid backend:** agent backend selection/IPC PR #115 is merged and
+  its three-OS CI evidence is recorded in the consolidated requirements below.
+  Checked app PR #4
+  directly with `gh` on this date: it now includes app-owned VPN service/IPC,
+  live WireGuard peer statistics and endpoints, session-bound tunnel ownership,
+  and an agent userspace WireGuard TUN bridge. Both latest Release build checks
+  passed (run [46880713888](https://github.com/zerosuxx/nix-on-droid-app/actions/runs/46880713888));
+  PR #4 remains open and targets `feat/local-dns-forwarder`. It does not yet
+  implement live `UPDATE_ENDPOINTS`, and physical-device VPN lifecycle
+  verification remains outstanding. The overall integration is not complete.
+- **Endpoint health/recovery:** implementation exists across the agent and
+  service, including managed health reporting, endpoint recovery offers and
+  bounded recovery logic. Native/mixed-network NAT disruption evidence,
+  complete audit/timeline acceptance, and the Android app live endpoint update
+  remain incomplete. Phase 4 stays in progress.
+- **Android endpoint recovery:** not complete. The current Android app protocol
+  lacks live endpoint update capability, so Android recovery remains disabled;
+  peer-observed endpoints and physical-device/NAT verification are outstanding.
+
+The homepage now shows a 50% roadmap estimate, calculated as 3 completed phases
+plus half credit for each of 3 in-progress phases out of 9 equally weighted
+phases. `AGENTS.md` requires the tracker and homepage UI to stay synchronized.
+Firefox headless rendering was inspected at desktop size; the progress panel,
+percentage, phase basis, and tracker link are visible. A Python HTML parser
+confirmed the native progress element has value 50/100, and `git diff --check`
+passed. The installed Tidy version reports pre-existing HTML5 element and
+UTF-8 warnings because it does not recognize this page's HTML5 markup. A final
+Antigravity review found no actionable issues. CodeRabbit local review was not
+available because its auth status requires reauthentication.
+
 ## Peer hosts-file records — 2026-11-29
 
 Agent PR [#107](https://github.com/peerimeter/peerimeter-agent/pull/107) merged
