@@ -99,8 +99,9 @@
         <h1>A direct mesh.<br><span>Your keys stay yours.</span></h1>
         <p class="lead">A headless WireGuard agent for Linux, macOS and Windows. Configure peers locally and connect directly. The optional service API shares network and node configuration.</p>
         <div class="actions">
-          <a class="button primary" href="https://agent.peerimeter.app/">Install the agent</a>
-          <a class="button" href="https://service.peerimeter.app/">Set up the service</a>
+          <a class="button" href="#install">Run with local YAML</a>
+          <a class="button primary" href="#quick-setup">Create a network</a>
+          <a class="button" href="#join-network">Join an existing network</a>
         </div>
       </section>
       <section class="progress-panel" aria-labelledby="project-progress-title">
@@ -124,7 +125,7 @@
         <p class="lead">Peerimeter connects your Linux, macOS and Windows machines in a direct WireGuard mesh. Run the agent on each machine, and use the self-hosted service and dashboard to manage networks and peers.</p>
       </section>
       <section id="quick-setup" class="card">
-        <h2>Quick setup</h2>
+        <h2>Create a network and register agents</h2>
         <p class="small">Deploy the <a href="https://service.peerimeter.app/">service</a>, create a network, then install the agent below and register each machine:</p>
         <pre>export SERVICE_URL='https://service.example.com'
 printf 'Service API key: '
@@ -143,9 +144,16 @@ curl -fsS "$SERVICE_URL/api/v1/join-bundle?network_id=home" \
   | jq -er '.token' | sudo peerimeter-agent join</pre>
         <p class="small">The service uses a shared API key; keep join tokens private. The agent uses the machine hostname as its node ID by default. Read the <a href="https://github.com/peerimeter/.github/blob/main/README.md#quick-setup-register-agents-through-the-service">full setup guide</a> for deployment details and Windows instructions.</p>
       </section>
+      <section id="join-network" class="card" style="margin-top:16px">
+        <h2>Join an existing network</h2>
+        <p class="small">Install the agent, then use the network join token supplied by your administrator. The token is read from standard input and is not saved in your shell history:</p>
+        <pre>printf '%s' "$JOIN_TOKEN" | sudo peerimeter-agent join</pre>
+        <p class="small">See the <a href="https://github.com/peerimeter/.github/blob/main/README.md#quick-setup-register-agents-through-the-service">join guide</a> for Windows and node ID options. For network administration, see the <a href="https://github.com/peerimeter/peerimeter-dashboard#readme">dashboard guide</a> and the <a href="https://service.peerimeter.app/">service operator guide</a>.</p>
+      </section>
       <section id="install" class="card" style="margin-top:16px">
-        <h2>Install the agent</h2>
+        <h2>Install the agent for local YAML or service enrollment</h2>
         <p class="small">The installers verify release checksums.</p>
+        <p class="small">For standalone use, configure peers in local YAML and run the agent directly; it does not require the service. See the <a href="https://github.com/peerimeter/peerimeter-agent#detailed-guide">agent configuration guide</a>.</p>
         <div class="platform">
           <h3>Linux</h3>
           <pre>curl -fsSL https://agent.peerimeter.app/install.sh | sudo sh</pre>
@@ -158,6 +166,7 @@ curl -fsS "$SERVICE_URL/api/v1/join-bundle?network_id=home" \
           <h3>Windows PowerShell (Run as Administrator)</h3>
           <pre>irm https://agent.peerimeter.app/install.ps1 | iex</pre>
         </div>
+        <p class="small">Manage service networks and peers in the <a href="https://github.com/peerimeter/peerimeter-dashboard#readme">dashboard</a>. See also the <a href="https://service.peerimeter.app/">service operator documentation</a>.</p>
       </section>
     </main>
     <footer>Peerimeter is open source. <a href="https://github.com/peerimeter">GitHub organization</a> · <a href="https://github.com/peerimeter/.github">Project docs</a> · <a href="https://service.peerimeter.app/">Service setup</a></footer>
