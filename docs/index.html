@@ -146,9 +146,14 @@ curl -fsS "$SERVICE_URL/api/v1/join-bundle?network_id=home" \
       </section>
       <section id="join-network" class="card" style="margin-top:16px">
         <h2>Join an existing network</h2>
-        <p class="small">Install the agent, then use the network join token supplied by your administrator. The token is read from standard input and is not saved in your shell history:</p>
-        <pre>printf '%s' "$JOIN_TOKEN" | sudo peerimeter-agent join</pre>
-        <p class="small">See the <a href="https://github.com/peerimeter/.github/blob/main/README.md#quick-setup-register-agents-through-the-service">join guide</a> for Windows and node ID options. For network administration, see the <a href="https://github.com/peerimeter/peerimeter-dashboard#readme">dashboard guide</a> and the <a href="https://service.peerimeter.app/">service operator guide</a>.</p>
+        <p class="small">Install the agent, then enter the network join token supplied by your administrator. These commands read it interactively, so it is not saved in shell history:</p>
+        <pre>printf 'Network join token: '
+IFS= read -r -s JOIN_TOKEN
+printf '\n'
+printf '%s' "$JOIN_TOKEN" | sudo peerimeter-agent join</pre>
+        <p class="small">On Windows PowerShell, run as Administrator and enter the token when prompted:</p>
+        <pre>Read-Host 'Network join token' | &amp; "$env:ProgramFiles\Peerimeter\peerimeter-agent.exe" join</pre>
+        <p class="small">For node ID options, see the <a href="https://github.com/peerimeter/.github/blob/main/README.md#quick-setup-register-agents-through-the-service">join guide</a>. For network administration, see the <a href="https://github.com/peerimeter/peerimeter-dashboard#readme">dashboard guide</a> and the <a href="https://service.peerimeter.app/">service operator guide</a>.</p>
       </section>
       <section id="install" class="card" style="margin-top:16px">
         <h2>Install the agent for local YAML or service enrollment</h2>
