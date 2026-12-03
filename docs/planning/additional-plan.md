@@ -89,6 +89,17 @@ the corresponding heading below.
 - [x] Preserve the single-active-Android-VPN constraint and fail-closed backend
   selection requirements in the consolidated requirements below.
 
+### Cross-component deployment verification TODOs (2026-12-03)
+
+- [ ] **Docker Compose:** smoke-test the service with both file and PostgreSQL
+  storage; verify startup, readiness and the config API in each setup.
+- [ ] **Browser session:** use a real browser to verify dashboard login with the
+  service session cookie, session restore, authenticated API requests and
+  logout.
+- [ ] **Proxy/replica topology:** when deployed this way, verify auth/session
+  behavior and health/readiness through the reverse proxy and across service
+  replicas.
+
 ## A1. Configurable Linux WireGuard interface name
 
 ### Objective
