@@ -2,6 +2,25 @@
 
 > Living log for Codex CLI. Read `plan.md` and `additional-plan.md` first. Update this file after each coherent implementation task and each session. Entries below record verified work and explicitly separate native backend feasibility from agent tunnel integration.
 
+## Phase checklist
+
+The phase checklist is the current roadmap. Dated logs retain their original
+phase numbers and status as historical evidence.
+
+**Phase status:** ✅ Complete · 🔄 In progress · ⬜ Not started · ⛔ Blocked.
+A passed test alone does not mean the phase is complete; Phase 1 and later also require the independent review gate.
+
+| Phase | Status | Verification / notes |
+|---|---|---|
+| 0 — Cross-platform baseline + static JSON | ✅ Complete | Independent agent repo, strict config/key handling, CLI contracts/validation, testable lifecycle/interfaces, native CI and backend feasibility verified on all three; operational run/status/`wg show` belong to Phase 1 |
+| 1 — Offline WireGuard on Linux/macOS/Windows | ✅ Complete | Native runtime, directory separation, migration, complete uninstall, CLI presentation, installers and independent review passed at `091bd40` |
+| 2 — Agent self-update | ✅ Complete | Inventory-aware HTTPS/SHA256SUMS update, confirmation/`--yes`, rollback/recovery, progress reporting; native CI and review passed in agent PRs #37–#39 |
+| 3 — Server + join bundles + sync | ✅ Complete | Core managed enrollment, concurrent network lifecycle, sync, persistence and peer DNS delivered. See the [scope review](#phase-35-scope-review--2026-12-03) and [follow-up](#additional-todos). |
+| 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
+| 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
+| 6 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-6--remote-safe-agent-self-update). |
+| 7 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-7--mqtt-notifications-and-sync-recovery). |
+
 ## Current status
 
 - **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phases 6 and 7 are planned.
@@ -269,25 +288,6 @@ run for concurrent migrations, shared configuration and routed requests. The
 load-balancer image's environment/port/health behavior also needs a deployment
 spike. Render and Railway free allocations may not keep this path reliably
 available, so the free-tier version is for evaluation.
-
-The phase checklist is the current roadmap. Dated logs retain their original
-phase numbers and status as historical evidence.
-
-## Phase checklist
-
-**Phase status:** ✅ Complete · 🔄 In progress · ⬜ Not started · ⛔ Blocked.
-A passed test alone does not mean the phase is complete; Phase 1 and later also require the independent review gate.
-
-| Phase | Status | Verification / notes |
-|---|---|---|
-| 0 — Cross-platform baseline + static JSON | ✅ Complete | Independent agent repo, strict config/key handling, CLI contracts/validation, testable lifecycle/interfaces, native CI and backend feasibility verified on all three; operational run/status/`wg show` belong to Phase 1 |
-| 1 — Offline WireGuard on Linux/macOS/Windows | ✅ Complete | Native runtime, directory separation, migration, complete uninstall, CLI presentation, installers and independent review passed at `091bd40` |
-| 2 — Agent self-update | ✅ Complete | Inventory-aware HTTPS/SHA256SUMS update, confirmation/`--yes`, rollback/recovery, progress reporting; native CI and review passed in agent PRs #37–#39 |
-| 3 — Server + join bundles + sync | ✅ Complete | Core managed enrollment, concurrent network lifecycle, sync, persistence and peer DNS delivered. See the [scope review](#phase-35-scope-review--2026-12-03) and [follow-up](#additional-todos). |
-| 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
-| 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
-| 6 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-6--remote-safe-agent-self-update). |
-| 7 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-7--mqtt-notifications-and-sync-recovery). |
 
 ## Phase 6 — Remote-safe agent self-update
 
