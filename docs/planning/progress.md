@@ -22,6 +22,10 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 7 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-7--mqtt-notifications-and-sync-recovery). |
 | 8 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-8--node-and-network-access-control). |
 
+**Homepage estimate:** Completed phases count as 1, in-progress phases as 0.5,
+and planned phases as 0. With 6 complete, 0 in progress and 3 planned,
+`(6 + 0.5 × 0) ÷ 9 = 67%` (rounded). Additional TODOs are excluded.
+
 ## Current status
 
 - **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phases 6–8 are planned.
