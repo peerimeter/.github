@@ -401,18 +401,12 @@ example main/flag/log.Fatal structure or introduce a second CLI parser.
 
 ## A12. Phase 3 — Multiple networks in one agent service
 
-A1 already requires joining multiple networks without interface-name collisions.
-Expand that into a complete managed-mode requirement: **one installed agent service
-must manage multiple networks concurrently**, on Linux, macOS and Windows. This
-is planned work; today's static CLI remains scoped to a selected runtime/profile.
-
-The agent's current sync increment (PRs #68–#70) works against the one
-currently running network. It selects the only saved joined network by default;
-when multiple joined-network credentials are saved, `--network-id` is
-required. It then verifies that the selected ID matches the running agent,
-refreshes that node's registration, fetches the peer list and applies it to
-the active configuration. This does not provide concurrent multi-network
-service operation.
+The agent now runs multiple managed networks in one installed service.
+Agent PRs [#102](https://github.com/peerimeter/peerimeter-agent/pull/102) and
+[#135](https://github.com/peerimeter/peerimeter-agent/pull/135) cover concurrent
+runtimes and dynamic join, connect/disconnect and leave. The requirements below
+describe the full scope. Remaining acceptance is tracked in
+[Phase 7](progress.md#phase-7--follow-up).
 
 - When the installed service is running, `join` must enroll and register the new
   network with that service over authenticated local IPC. The service must

@@ -4,14 +4,20 @@
 
 ## Current status
 
-- **Active work:** ✅ Phases 0–2 complete; 🔄 Phases 3–5 in progress.
-- **Latest verified milestone (2026-12-03):** The actionable independent `review-sol` findings have been addressed across shared docs/site, service, dashboard and agent; all related PRs are merged. See the summary below. Remaining cross-component deployment verification is recorded in [`additional-plan.md`](additional-plan.md).
-- **Latest verified milestone (2026-11-29):** Service PR [#36](https://github.com/peerimeter/peerimeter-service/pull/36) and agent PR [#111](https://github.com/peerimeter/peerimeter-agent/pull/111) merged. The service rejects a public `IP:port` already registered by another node in the same network, preserves same-node registration refreshes, canonicalizes endpoints, and enforces uniqueness with a PostgreSQL partial index. The agent retries a join with higher WireGuard/STUN ports after that typed conflict and retries transient service API failures up to five times with exponential backoff. The static config validator reports the duplicate endpoint and both peer indexes. Service CI and CodeRabbit passed; agent Linux, macOS, Windows, package cross-compilation and required `check` passed (workflow run [46254751043](https://github.com/peerimeter/peerimeter-agent/actions/runs/46254751043)). Agent CodeRabbit findings were fixed, but its final rerun was skipped; Gemini reviews found no actionable issues. Agent main is at `18f4daf`; service main is at `04ed792`.
-- **Previous verified milestone (2026-11-29):** Agent PRs [#107](https://github.com/peerimeter/peerimeter-agent/pull/107), [#109](https://github.com/peerimeter/peerimeter-agent/pull/109), and [#110](https://github.com/peerimeter/peerimeter-agent/pull/110) merged. The agent manages peer hosts-file entries across platforms using WireGuard addresses, and root `sync` can find the invoking sudo user's managed state while keeping the root runtime. Linux, macOS and Windows CI, package cross-compilation, the required `check`, and GitHub CodeRabbit passed for PR #110 (run [46225591339](https://github.com/peerimeter/peerimeter-agent/actions/runs/46225591339)); Gemini review found no actionable findings. Main was at `e7e4565`.
-- **Earlier verified milestone (2026-11-17):** Agent PRs [#68](https://github.com/peerimeter/peerimeter-agent/pull/68), [#69](https://github.com/peerimeter/peerimeter-agent/pull/69), [#70](https://github.com/peerimeter/peerimeter-agent/pull/70), and [#71](https://github.com/peerimeter/peerimeter-agent/pull/71) merged. The agent `config` CLI command, including `pull/push`, is removed; managed `sync` refreshes this node's registration, fetches peer records, and applies them to the running agent config. PR #71 fixed the intermittent macOS full-uninstall failure caused by a runtime marker disappearing during extended-permission inspection. PR #71's native build/tests, WireGuard integration, packages, action-lock, and CodeRabbit checks passed on Linux, macOS and Windows (workflow run [44194689880](https://github.com/peerimeter/peerimeter-agent/actions/runs/44194689880)); the follow-up `main` run [44195585597](https://github.com/peerimeter/peerimeter-agent/actions/runs/44195585597) also passed every job, including macOS integration.
-- **Previous verified milestone (2026-11-27):** Agent PRs [#99](https://github.com/peerimeter/peerimeter-agent/pull/99), [#102](https://github.com/peerimeter/peerimeter-agent/pull/102), [#103](https://github.com/peerimeter/peerimeter-agent/pull/103), and [#104](https://github.com/peerimeter/peerimeter-agent/pull/104) are merged. The agent now runs and synchronizes multiple joined networks concurrently; PR #102's Linux, macOS, and Windows CI plus CodeRabbit passed. Main at `a420c75` passed native CI, packages, and release checks (run [45933600240](https://github.com/peerimeter/peerimeter-agent/actions/runs/45933600240)). SSO follow-up service PR [#34](https://github.com/peerimeter/peerimeter-service/pull/34), dashboard PR [#20](https://github.com/peerimeter/peerimeter-dashboard/pull/20), and dashboard identity-label PR [#21](https://github.com/peerimeter/peerimeter-dashboard/pull/21) are merged; the user confirmed production GitHub SSO now works. PR #21 labels the displayed username as `API key` or `GitHub SSO`; its CI/E2E, Workers build and CodeRabbit passed. Service CI and PR #20 dashboard CI/E2E passed. Remaining work includes revocable enrollment/leave lifecycle, service-side sync/revision behavior, dashboard account roles, topology, diagnostics, and hosting documentation.
-- **Repositories:** `peerimeter-agent` (Phases 0–2 complete; concurrent managed-network runtime implemented); `peerimeter-service` (Phase 3 API, node registration, GitHub team SSO); `peerimeter-dashboard` (Phase 5 API-key and GitHub SSO UI). Three independent Git repositories plus this shared `.github` planning/configuration repository.
-- **Next action:** Complete revocable enrollment/leave, durable per-device credentials, and service-side revision/recovery behavior; add account roles, topology and diagnostics to the dashboard; finish hosting documentation. Production GitHub SSO and PostgreSQL persistence are implemented. Supabase-hosted integration and mixed-OS/NAT recovery remain unverified. Switching file data to PostgreSQL requires an operator-managed export/import.
+- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 and Phase 7 are planned.
+- **Next milestone** — [Preserve SSH access during agent self-update](#phase-6--remote-safe-agent-self-update).
+- **Remaining work** — [Phase 7](#phase-7--follow-up) tracks deferred features, deployment checks, and native connectivity evidence, including the dashboard browser-test regression.
+
+## Phase 3–5 scope review — 2026-12-03
+
+- **Phase 3** — The service provides network and peer APIs, join bundles, file and PostgreSQL storage, and signed node self-unregistration. The agent supports token-based join, concurrent managed networks, per-network connect/disconnect and sync, leave, and managed hosts-file entries based on WireGuard addresses. Agent PR [#135](https://github.com/peerimeter/peerimeter-agent/pull/135) passed [native Linux, macOS and Windows CI](https://github.com/peerimeter/peerimeter-agent/actions/runs/47012940994). Service PR [#51](https://github.com/peerimeter/peerimeter-service/pull/51) passed [service CI](https://github.com/peerimeter/peerimeter-service/actions/runs/47009807396). CodeRabbit was neutral on both PRs. Short-lived enrollment, broader revocation and revision recovery move to Phase 7.
+- **Phase 4** — Primary-interface reporting, endpoint candidates, peer health, bounded recovery and audit are implemented in agent PR [#118](https://github.com/peerimeter/peerimeter-agent/pull/118) and service PR [#38](https://github.com/peerimeter/peerimeter-service/pull/38). [Native shared-socket STUN verification](#opt-in-userspace-wireguard-bind-with-stun-multiplex--2026-12-02) covers selected backends. Mixed-OS LAN/NAT and disruption scenarios still need runtime evidence. Direct connections remain the only Peerimeter data path.
+- **Phase 5** — The browser dashboard ships network and peer administration, join commands, API-key and GitHub team sign-in, a live peer-health graph and an endpoint audit timeline. The user confirmed production SSO on 2026-11-27. Dashboard PRs [#29](https://github.com/peerimeter/peerimeter-dashboard/pull/29) and [#31](https://github.com/peerimeter/peerimeter-dashboard/pull/31) passed their required CI, and PR [#40](https://github.com/peerimeter/peerimeter-dashboard/pull/40) passed its Workers preview and CodeRabbit checks. Dashboard main at `a42454c` still has [two failing browser E2E tests](https://github.com/peerimeter/peerimeter-dashboard/actions/runs/46986511305) covering the peer list/join flow and the graph audit flow. Phase 7 tracks restoring green main CI and verifying production deployment behavior.
+
+Earlier milestone evidence remains in the dated logs below, including
+[duplicate public endpoint handling](#duplicate-public-endpoint-handling--2026-11-29),
+[peer hosts-file records](#peer-hosts-file-records--2026-11-29), and
+[GitHub team SSO](#github-team-sso--2026-11-27).
 
 ## Independent `review-sol` findings addressed — 2026-12-03
 
@@ -78,7 +84,7 @@ agent work is not confused with unfinished app or end-to-end work.
   service, including managed health reporting, endpoint recovery offers and
   bounded recovery logic. Native/mixed-network NAT disruption evidence,
   complete audit/timeline acceptance, and the Android app live endpoint update
-  remain incomplete. Phase 4 stays in progress.
+  remained incomplete at that review. They are tracked in Phase 7.
 - **Android endpoint recovery:** not complete. The current Android app protocol
   lacks live endpoint update capability, so Android recovery remains disabled;
   peer-observed endpoints and physical-device/NAT verification are outstanding.
@@ -264,12 +270,8 @@ load-balancer image's environment/port/health behavior also needs a deployment
 spike. Render and Railway free allocations may not keep this path reliably
 available, so the free-tier version is for evaluation.
 
-The phase numbering below supersedes historical entries: agent self-update is now
-Phase 2, and the former control-plane through release-hardening phases move to
-Phases 3–8. Older dated logs retain their original phase numbers for history.
-The former agent-root `progress.md` is being consolidated into this shared
-tracker; current agent documentation links here rather than maintaining a
-duplicate progress file.
+The phase checklist is the current roadmap. Dated logs retain their original
+phase numbers and status as historical evidence.
 
 ## Phase checklist
 
@@ -281,12 +283,83 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 0 — Cross-platform baseline + static JSON | ✅ Complete | Independent agent repo, strict config/key handling, CLI contracts/validation, testable lifecycle/interfaces, native CI and backend feasibility verified on all three; operational run/status/`wg show` belong to Phase 1 |
 | 1 — Offline WireGuard on Linux/macOS/Windows | ✅ Complete | Native runtime, directory separation, migration, complete uninstall, CLI presentation, installers and independent review passed at `091bd40` |
 | 2 — Agent self-update | ✅ Complete | Inventory-aware HTTPS/SHA256SUMS update, confirmation/`--yes`, rollback/recovery, progress reporting; native CI and review passed in agent PRs #37–#39 |
-| 3 — Server + join bundles + sync | 🔄 In progress | Service API, join bundles, managed agent join and network/node peer exchange are implemented. Agent PRs #68–#70 added registration refresh and peer sync; the agent `daemon` runs each configured network independently, syncs all joined networks by default, and accepts `--network-id` to select one. PR #102 serialized profile registration during multi-network startup and readiness. PR #69 removed the agent `config` pull/push commands; sync does not upload peer config. PR #107 adds managed peer hosts-file entries, and PR #110 makes sudo `sync` discover the invoking user's managed state while retaining the root runtime. Service PR #36 rejects per-network duplicate public endpoints and adds a PostgreSQL unique index; agent PR #111 retries join with a higher STUN/WireGuard port and globally retries transient service API failures. The current `enrollment_token` is a deterministic HMAC-derived bearer credential scoped to one network; one-time, expiring, revocable enrollment and a `leave` command remain future work. Service PRs #16/#17 added selectable file/PostgreSQL storage and migrations, PostgreSQL 18.7 Alpine in the single Compose file, and deployment docs. The legacy file-to-PostgreSQL import path was removed; switching storage requires an operator-managed export/import. Devbox PostgreSQL 18.6, direnv loading and manual migration/backup guidance are implemented. PR #17 CI and CodeRabbit passed; local Go tests/vet/build and PostgreSQL integration tests against Devbox 18.6 passed. A Supabase-hosted test remains unverified: the authenticated CLI returned `Resource has been removed` when creating `peerimeter-test`, and no project or charge resulted. Service-side revision/event recovery, durable scoped credentials and MQTT remain outstanding |
-| 4 — NAT traversal + self-healing | 🔄 In progress | User-prioritized increment adds primary-interface underlay reporting and best-effort direct UDP discovery; no relay. Native LAN/NAT traversal and network-change recovery remain unverified |
-| 5 — Browser dashboard + GitHub SSO | 🔄 In progress | API-key and GitHub team sign-in are implemented. Service PRs #33/#34 and dashboard PRs #19–#21 provide active organization-team membership checks, stateless shared sessions, API-key-to-session exchange, and username plus login-method display; the user confirmed production SSO works. Remaining work: per-user roles, topology, diagnostics and hosting documentation. |
-| 6 — External WireGuard client gateway | ⬜ Not started | |
-| 7 — Cross-platform resilience + packaging | ⬜ Not started | |
-| 8 — Release and hardening | ⬜ Not started | |
+| 3 — Server + join bundles + sync | ✅ Complete | Core managed enrollment, concurrent network lifecycle, sync, persistence and peer DNS delivered. See the [scope review](#phase-35-scope-review--2026-12-03) and [follow-up](#phase-7--follow-up). |
+| 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, health and bounded recovery delivered. Deployment and disruption verification move to Phase 7. |
+| 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification move to Phase 7. |
+| 6 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-6--remote-safe-agent-self-update). |
+| 7 — Follow-up | ⬜ Not started | [Deferred implementation, deployment checks, gateway, resilience and release hardening](#phase-7--follow-up). |
+
+## Phase 6 — Remote-safe agent self-update
+
+Keep a separate SSH path available while `self-update` restarts the main agent.
+
+- Preconfigure a maintenance WireGuard tunnel with its own keys and
+  non-overlapping addresses, narrow routes and firewall access for authorized
+  SSH administrators. Keep its configuration independent of the main agent,
+  its updater and the Peerimeter API. A reachable UDP endpoint on the underlay
+  is required. Keepalive can maintain a NAT mapping once a direct path exists.
+- Start the maintenance tunnel before stopping the main agent. Require a fresh
+  authenticated SSH connection from the administrator's side before proceeding.
+  The original SSH session may drop, so the maintenance session uses the
+  maintenance tunnel IP.
+- Run the update under an OS-managed service independent of the initiating
+  SSH session. Once the new agent is locally ready, verify a fresh SSH login
+  over the main network from the administrator's side before removing the
+  maintenance tunnel. If the update or reachability check fails, retain
+  maintenance access through rollback and until main-network SSH is restored
+  or the operator explicitly stops the maintenance tunnel. Persist a pending
+  update across interruption so recovery can resume and maintenance access
+  can be restored after an unexpected reboot.
+- Start with a Linux pilot using a separate kernel WireGuard interface managed
+  by the OS. Validate a separate `wireguard-go`/`utun` service under `launchd`
+  on macOS and an independent WireGuard tunnel service on Windows.
+  [WireGuard Quick Start](https://www.wireguard.com/quickstart/) ·
+  [WireGuard on macOS](https://www.wireguard.com/install/) ·
+  [WireGuard tunnel services for Windows](https://git.zx2c4.com/wireguard-windows/about/docs/enterprise.md)
+- Android/Nix-on-Droid's `VpnService` allows one active VPN per user or
+  profile. Use independently verified LAN SSH or console access for updates
+  there. For desktop hosts with no reachable maintenance endpoint, use an
+  independent console. [Android VPN documentation](https://developer.android.com/develop/connectivity/vpn)
+- Acceptance on each supported desktop OS: SSH over maintenance stays usable
+  when the main service stops, the updater survives loss of its initiating
+  session, maintenance survives a forced update or rollback failure, and a
+  successful end-to-end update cleans up the maintenance tunnel only after a
+  fresh main-network SSH login. Verify that a failed maintenance preflight
+  leaves the main service running.
+
+## Phase 7 — Follow-up
+
+- **Managed enrollment and sync** — Add short-lived or one-time revocable
+  enrollment, durable scoped device credentials, and administrator revocation.
+  Complete authoritative per-network revisions, cached offline convergence,
+  API/MQTT notification and missed-event recovery. Verify network isolation
+  across lifecycle operations. Finish configurable peer hostname templates,
+  DNS lifecycle edge cases and the Linux `join --interface` override.
+  See [the managed runtime requirements](additional-plan.md#a12-phase-3--multiple-networks-in-one-agent-service).
+- **Direct connectivity and Android** — Verify reachable same-LAN underlay
+  selection, first contact and bounded direct NAT traversal. Run native and
+  mixed-OS tests for actual socket mappings, IP/port changes, packet loss,
+  sleep/wake, backend differences and control-plane outages. Finish app-side
+  Android integration, live endpoint updates, and physical-device verification.
+  See [the detailed recovery and Android plans](additional-plan.md#consolidated-detailed-plans).
+- **Dashboard and deployment** — Restore green browser CI for the peer list,
+  join and graph audit flows. Add per-user roles and account management,
+  finish diagnostics acceptance and hosting guidance, and smoke-test both
+  Compose storage backends, a real browser session login, proxy/multi-replica
+  behavior and hosted PostgreSQL. See
+  [deployment integration checks](additional-plan.md#cross-component-deployment-verification-todos-2026-12-03).
+- **External WireGuard gateway** — Support stock WireGuard clients through a
+  Linux gateway with separate addresses, client registration and revocation,
+  explicit forwarding allowlists, standard WireGuard config export and optional
+  QR export.
+  Verify firewall, SNAT and allowed destinations end to end.
+- **Cross-platform resilience and release hardening** — Extend service and
+  installer coverage for crash/reboot, managed upgrades and rollback. Audit
+  authorization, config and gateway policies, document operating limits,
+  publish the verified platform matrix and finish performance and failure
+  recovery checks. Track the low-priority argument-count audit and
+  [designated compatibility cleanup](additional-plan.md#a13-designated-breaking-minor-release-compatibility-cleanup)
+  here.
 
 ## Repository checklist
 
@@ -315,20 +388,21 @@ Status must be one of: **not run / passed / failed / blocked**. Do not change an
 
 ## Additional requirements checklist
 
-- [ ] Phase 3: managed host-file DNS entries from peer names/network names using a configurable template and maintained Go hosts-file library; entries must map to the peer's WireGuard tunnel address(es), preserve unrelated content and reconcile lifecycle changes cross-platform.
-- [ ] Phase 4: separately discover/exchange same-LAN agents' internal/private-underlay addresses and use reachable ones as peer endpoints; this is distinct from host-file DNS entries, which resolve names to WireGuard tunnel addresses.
+- [ ] Phase 7: configurable peer hostname templates and remaining hosts-file lifecycle verification. Phase 3 delivered marked peer records using WireGuard addresses and a maintained hosts-file library.
+- [ ] Phase 7: verify same-LAN peers select reachable private-underlay endpoints. Hosts-file entries continue to use WireGuard addresses.
 
 - [x] P0 static JSON schema versioning, validation and protected local key references.
 - [x] `peerimeter-agent run --config <path>` makes no API/MQTT/STUN calls.
 - [x] Real WireGuard connectivity from static configs on Linux, macOS and Windows, each natively verified.
 - [x] systemd, launchd and Windows Service lifecycle with local offline `status` and `wg show`.
-- [ ] Static config remains usable after online enrollment is added.
-- [ ] Phase 3 join bundle is Base64URL(unpadded JSON with `version`, `api_url`, `enrollment_token`).
-- [ ] `join --token <bundle>` derives server URL from token; `--token-file` supported.
-- [ ] Validate HTTPS URL, credential expiry/replay, secrets and error/log redaction.
+- [x] Static config remains usable after online enrollment is added.
+- [x] Phase 3 join bundle is Base64URL(unpadded JSON with `version`, `api_url`, `network_id`, `enrollment_token`).
+- [x] `join --token <bundle>` derives server URL from token; `--token-file` supported.
+- [x] Validate managed join URLs and protect enrollment secrets in local storage and diagnostics.
+- [ ] Phase 7: verify enrollment expiry and replay protection when scoped credentials are added.
 
 - [x] Default Linux interface `pm-$networkName`, with safe deterministic name shortening.
-- [ ] Linux enrollment override via `peerimeter-agent join --interface <name>`.
+- [ ] Phase 7: Linux enrollment override via `peerimeter-agent join --interface <name>`.
 - [x] Persist local interface selection across restarts and network renames.
 - [x] Detect invalid names and local interface collisions.
 - [x] WireGuard lifecycle, routing, and status use resolved local name.
@@ -336,11 +410,11 @@ Status must be one of: **not run / passed / failed / blocked**. Do not change an
 
 ## Per-repository status
 
-| Repository | Last verified commit | Active work | Tests |
-|---|---|---|---|
-| `peerimeter-agent` | `a420c75` (main; PR #104 merged) | 🔄 Revocable enrollment and leave lifecycle | PR #102 native CI passed on Linux, macOS and Windows with CodeRabbit; it added reliable multi-network startup. Main PR #104 run [45933600240](https://github.com/peerimeter/peerimeter-agent/actions/runs/45933600240) passed native tests/integration, packages and release checks. |
-| `peerimeter-service` | `ad9c3aa` (main; PR #34 merged) | 🔄 Concurrent multi-network behavior and durable scoped credentials | PR #34 required CI passed; CodeRabbit returned neutral after the review allowance was exhausted. Its findings were fixed and all threads resolved. Local Go tests, vet and build passed. |
-| `peerimeter-dashboard` | `78e1da3` (main; PR #21 merged) | 🔄 Account roles, topology, diagnostics and hosting documentation | PR #20 and #21 CI/E2E and Workers builds passed. PR #21 CodeRabbit passed. Local tests (22), lint and build passed. |
+| Repository | Reviewed main commit | CI evidence and follow-up |
+|---|---|---|
+| `peerimeter-agent` | `04d7b0c` | PR #143 passed [native Linux, macOS and Windows CI](https://github.com/peerimeter/peerimeter-agent/actions/runs/47109778945) and package cross-compilation. CodeRabbit was neutral. Independent maintenance access and mixed-OS disruption tests are pending. |
+| `peerimeter-service` | `8cd0d18` | PR #51 passed [service CI](https://github.com/peerimeter/peerimeter-service/actions/runs/47009807396). CodeRabbit was neutral. Scoped credentials, revision recovery and deployment tests are pending. |
+| `peerimeter-dashboard` | `a42454c` | PR #40 passed the Workers preview and CodeRabbit checks. [Main CI](https://github.com/peerimeter/peerimeter-dashboard/actions/runs/46986511305) failed two browser E2E tests. |
 
 ## Completed work
 

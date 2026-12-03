@@ -718,21 +718,27 @@ Build a reproducible `make test`, `make test-integration`, `make test-network` w
 
 **Done when:** the operator can explicitly update the installed agent, unsafe or mismatched packages are refused, failed readiness restores the previous installation, and native platform CI verifies the update and recovery paths. See [progress.md](progress.md) and agent PRs [#37](https://github.com/peerimeter/peerimeter-agent/pull/37), [#38](https://github.com/peerimeter/peerimeter-agent/pull/38), and [#39](https://github.com/peerimeter/peerimeter-agent/pull/39).
 
-**Follow-up — preserve remote access during service updates:** The current updater stops and restarts the agent service, which can interrupt SSH carried over a Peerimeter tunnel. Explore platform-specific ways to keep a management path alive: retain and reattach to the existing kernel/OS tunnel across agent restart where supported; run a separate, independently managed maintenance WireGuard tunnel (or a second agent only if it owns a distinct tunnel and lifecycle); or use out-of-band console access as the recovery path. A second copy of the same service does not help if update stops the tunnel owner. macOS's embedded userspace tunnel may require separating the tunnel process from the updater. Do not claim seamless updates until verified natively on Linux, macOS and Windows.
+[Phase 6](progress.md#phase-6--remote-safe-agent-self-update) covers maintenance SSH during updates.
 
 ### Phase 3 — `peerimeter-service` repository, control plane, enrollment bundle and config sync
-- [ ] Add Go server REST API, PostgreSQL migrations, network/peer registry and authoritative revisions.
+
+The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the delivered Phase 3–5 milestones. The unchecked requirements below are tracked in [Phase 7](progress.md#phase-7--follow-up).
+
+- [x] Add Go server REST API, PostgreSQL migrations and a network/peer registry.
+- [ ] Add authoritative per-network revisions.
 - [x] Move all service-persisted network metadata/config, node config and registration documents to a PostgreSQL backend, while retaining the selectable single-process file backend. Switching existing file data to PostgreSQL requires an operator-managed export/import; no automatic import path is provided. PostgreSQL implementation is merged; integration verification is tracked below and in `progress.md`.
 - [ ] Gate PostgreSQL persistence with integration tests against a dedicated Supabase `peerimeter-test` project or other dedicated PostgreSQL database; record the provider/project and observed test results in `progress.md`.
-- [ ] Generate one-time or short-lived enrollment credentials and versioned **Base64URL(JSON)** join bundles containing `api_url` and `enrollment_token`.
-- [ ] `peerimeter-agent join --token <bundle>` decodes, validates URL/expiry as applicable, exchanges enrollment secret for device credentials and downloads initial managed configuration; never requires separate `--server`.
-- [ ] Preserve static mode; online/managed mode must reuse the same WG reconciler and OS adapters.
+- [x] Generate versioned **Base64URL(JSON)** join bundles with `api_url` and a network-scoped `enrollment_token`. Join validates the API URL and loads managed configuration without a separate `--server` flag.
+- [ ] Issue one-time or short-lived enrollment secrets and exchange them for scoped device credentials.
+- [x] Preserve offline static mode alongside managed mode.
 - [x] Run configured network profiles concurrently in separate agent runtimes on Linux, macOS and Windows. `run` and `daemon` support all configured networks; status, stop and sync support all networks or a selected network. Agent PR #102 serializes shared profile registration during startup/readiness; its native CI passed on all three platforms.
-- [ ] Complete network-scoped lifecycle across join, connect/disconnect and leave, including preserving other networks, revocation, offline recovery and failure isolation; see additional-plan.md A12.
+- [x] Implement network-scoped join, connect/disconnect, and leave with signed node self-unregistration.
+- [ ] Verify offline recovery and lifecycle isolation across platforms and complete administrator revocation. See [A12](additional-plan.md#a12-phase-3--multiple-networks-in-one-agent-service).
 - [x] Agent `sync` refreshes registrations and endpoints before fetching peer lists and applies updates to active configurations. It syncs all joined networks by default; `--network-id <network-id>` selects one. The agent `config` CLI command was removed; sync does not upload peer configuration.
-- [ ] Extend sync to select and reconcile one network within a concurrent multi-network service, with per-network revisions, cached offline operation and notification recovery.
+- [ ] Extend per-network sync with authoritative revisions, cached offline operation and notification recovery.
 - [ ] Integrate MQTT/TLS notifications and periodic API re-sync; test offline and missed-event reconciliation.
-- [ ] Add managed host-file entries for peer DNS names using a maintained Go hosts-file library. Derive each peer's hostname from a configurable template such as `$hostName.$networkName` and map it to that peer's **WireGuard tunnel address(es)** from its configured interface addresses. Do not put LAN/private-underlay addresses in these entries. Synchronize changes when peers join, rename, change WireGuard address, or leave. Only edit an agent-owned marked block; preserve unrelated hosts-file content, make updates idempotent and atomic, validate DNS labels/templates and address conflicts, and remove only managed entries on leave/uninstall. Verify permissions, restart recovery and behavior on Linux, macOS and Windows; clearly report when required privileges prevent an update.
+- [x] Maintain marked peer hosts-file records using WireGuard addresses and a maintained Go hosts-file library.
+- [ ] Finish DNS configurability and lifecycle verification. Derive each peer's hostname from a configurable template such as `$hostName.$networkName` and map it to that peer's **WireGuard tunnel address(es)** from its configured interface addresses. Do not put LAN/private-underlay addresses in these entries. Synchronize changes when peers join, rename, change WireGuard address, or leave. Only edit an agent-owned marked block; preserve unrelated hosts-file content, make updates idempotent and atomic, validate DNS labels/templates and address conflicts, and remove only managed entries on leave/uninstall. Verify permissions, restart recovery and behavior on Linux, macOS and Windows; clearly report when required privileges prevent an update.
 
 **Done when:** agents can be onboarded with one join bundle (no server argument), automatically reconcile managed configuration and peer DNS host mappings to WireGuard tunnel addresses, while static JSON agents still operate independently.
 
@@ -741,10 +747,12 @@ Build a reproducible `make test`, `make test-integration`, `make test-network` w
 - [ ] Discover each agent's LAN/private-underlay addresses separately from its WireGuard tunnel addresses; exchange and select reachable same-LAN addresses as direct peer endpoints, with tests proving same-network peers use their internal addresses when available.
 - [x] Agents register their WireGuard public key, listen port, primary physical interface and local addresses. The file backend persists each node's registration as its own YAML file. Merged service PR #16 stores PostgreSQL registrations in JSONB. `sync` refreshes the registration and best-effort public endpoint before fetching peers; if STUN cannot bind the tunnel's UDP port, it retains the last registered public endpoint. Never upload private keys.
 - [ ] Exchange public endpoint candidates and coordinate bounded, simultaneous UDP hole-punch attempts; apply selected endpoints to the existing WireGuard session without exposing tunnel traffic to the service.
-- [ ] Select only the primary physical ethernet/Wi-Fi interface for local CIDR reporting; exclude loopback, virtual/tunnel, container, and secondary interfaces. Do not treat a shared public IP or overlapping RFC1918 prefix as proof of reachability.
-- [ ] Implement endpoint candidate discovery/exchange, dynamic endpoint updates, network events, health probes and recoverable state machine.
+- [x] Report primary physical Ethernet/Wi-Fi addresses and CIDRs.
+- [ ] Verify underlay interface selection and reachable endpoints in the native matrix. A shared public IP or overlapping RFC1918 prefix alone provides insufficient evidence of reachability.
+- [x] Implement endpoint candidate discovery/exchange, dynamic endpoint updates, network-event monitoring, health probes and bounded recovery.
 - [ ] Test public IP/port changes, packet loss, sleep/wake, control-plane outages and failed direct connections.
-- [ ] Keep **no relay** policy; report unsupported NAT/firewall cases transparently.
+- [x] Keep the **no relay** policy.
+- [ ] Document verified NAT/firewall limits after running the Phase 7 test matrix.
 
 **Phase 3/4 user-prioritized increment (2026-11-16; sync registration completed 2026-11-17):** `sync` publishes the current node registration before peer exchange. Agents report only their primary physical ethernet/Wi-Fi interface's addresses/CIDRs; the file backend stores registrations separately as YAML and merged service PR #16 adds PostgreSQL JSONB storage. This does not complete automatic hole punching or network-change recovery. Preserve API-free static mode. Connectivity remains direct-only; symmetric NAT and UDP-blocking firewalls remain unsupported and must be reported, never silently relayed.
 
@@ -756,27 +764,34 @@ Build a reproducible `make test`, `make test-integration`, `make test-network` w
 - [x] Add GitHub OAuth sign-in requiring active membership in a configurable organization team at login; use browser-bound signed OAuth state and stateless HttpOnly sessions, and protect session-authenticated writes with a trusted dashboard-origin check. Team membership is not rechecked during a session; copied cookies remain valid until their 12-hour expiry or signing-secret rotation. The dashboard shows the username and login method. Service PRs #33/#34 and dashboard PRs #19–#21 are merged. Production SSO was confirmed working by the user on 2026-11-27.
 - [x] Make dashboard API-key login configurable from the service environment; it defaults off when GitHub SSO is configured and remains an explicit fallback.
 - [ ] Add per-user roles and account management. Current authorized team members receive the same management access.
-- [ ] Add topology graph, diagnostics and service-backed live state as those API capabilities become available.
-- [ ] Show actual connection observations and diagnostics, not fabricated live status.
-- [ ] Add production static hosting and document HTTPS reverse-proxy deployment.
+- [x] Show service-backed connection observations in a peer-health graph and endpoint audit timeline.
+- [ ] Restore green dashboard browser CI, finish diagnostics acceptance and verify HTTPS reverse-proxy deployment.
 
-**Done when:** users can securely sign in, administer networks/peers, and create join bundles through the browser; production SSO is configured and verified. Per-user roles, observed-state graph, diagnostics and hosting documentation remain open and must match actual API capabilities.
+**Done when:** users can securely sign in, administer networks/peers, and create join bundles through the browser; production SSO is configured and verified. Remaining acceptance is tracked in Phase 7.
 
-### Phase 6 — External WireGuard clients via Linux gateway
+### Phase 6 — Remote-safe agent self-update
+
+The [Phase 6 specification](progress.md#phase-6--remote-safe-agent-self-update) defines the maintenance tunnel lifecycle, platform support and SSH acceptance checks.
+
+### Phase 7 — Follow-up
+
+The [Phase 7 checklist](progress.md#phase-7--follow-up) groups deferred work from Phases 3–5 with the gateway, resilience and release scope below.
+
+#### External WireGuard clients via Linux gateway
 - [ ] Gateway external WG interface, separate address pool and client registration/revocation.
 - [ ] Linux forwarding, firewall and SNAT with explicit destination allowlists.
 - [ ] Standard WG config and optional QR export, with security/E2E tests.
 
 **Done when:** stock WireGuard clients can access only approved mesh destinations through a Linux gateway.
 
-### Phase 7 — Cross-platform resilience and packaging
+#### Cross-platform resilience and packaging
 - [ ] Expand native macOS/Windows service/installer tests and real network-change coverage.
 - [ ] Test mixed-OS meshes, crash/reboot recovery, upgrade/rollback and protected local storage.
 - [ ] Fix platform differences discovered since Phase 1; do **not** postpone basic macOS/Windows connectivity to this phase.
 
 **Done when:** all three OSes have validated managed mode and documented lifecycle/recovery behavior.
 
-### Phase 8 — Release hardening
+#### Release hardening
 - [ ] Audit enrollment, configuration handling, authorization and gateway policies.
 - [ ] Document diagnostics, operating limits, installation, security model and NAT restrictions.
 - [ ] Repeat performance, E2E and failure recovery tests; publish supported-platform matrix.
@@ -824,16 +839,4 @@ peerimeter-agent run --config ./examples/peer-a.static.json
 
 ## Implementation progress log
 
-Update this section whenever a phase is finished or an important design constraint is discovered.
-
-| Phase | Status | Notes |
-|---|---|---|
-| 0 — Baseline | Complete | Native Go 1.27.4 baseline and backend feasibility verified on all three; operational tunnel/IPC commands belong to Phase 1 |
-| 1 — Offline WG on Linux/macOS/Windows | Complete (core) | Native agent/service/installer scope passed independent review; latest build/test and integration CI passed; native verification of later `wg show` CLI changes and the STUN add-on remains pending |
-| 2 — Agent self-update | Complete | Native updater build/test, installed-binary E2E, integration, package and review gates passed in agent PRs #37–#39 |
-| 3 — Server + sync | In progress | Concurrent agent network runtimes and all-network sync are implemented; lifecycle/revocation, service-side revisions and durable scoped credentials remain open. |
-| 4 — NAT + self-healing | In progress | Direct endpoint discovery is partial; native LAN/NAT traversal and network-change recovery remain unverified. |
-| 5 — Web dashboard | In progress | API-key and GitHub team SSO sign-in are implemented and production login was user-verified; user roles, topology, diagnostics and hosting documentation remain open. |
-| 6 — External gateway | Not started | |
-| 7 — Cross-platform resilience | Not started | |
-| 8 — Release hardening | Not started | |
+The [phase checklist and verification log](progress.md#phase-checklist) record current phase status and supporting evidence.
