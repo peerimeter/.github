@@ -319,11 +319,12 @@ Acceptance criteria:
 4. **Phase 3:** central API, PostgreSQL, join bundles (`api_url` + `enrollment_token`), MQTT and online config provider, reusing static mode's reconciler.
 5. **Phase 4:** STUN, direct NAT traversal, dynamic IP recovery/self-healing.
 6. **Phase 5:** browser dashboard and GitHub SSO.
-7. **Phase 6:** external WireGuard gateway/client support.
-8. **Phase 7:** resilience, additional native integration, packages.
-9. **Phase 8:** hardening and release.
+7. **Phase 6:** maintenance WireGuard access during agent self-update.
+8. **Phase 7:** MQTT notifications and sync recovery.
 
-**Codex must read `plan.md`, `additional-plan.md` and `docs/planning/progress.md` before coding; preserve and update the shared tracker after each coherent implementation task.** Reconcile any conflicting old wording (e.g. “Linux first”, Phase 6 cross-platform) in favor of A4–A6. Do not start server/dashboard work until Phase 1 cross-platform static-mode requirements have been implemented to the extent test infrastructure permits, with remaining native verification clearly recorded as blockers.
+[Additional TODOs](progress.md#additional-todos) include gateway support, cross-platform resilience, packaging and hardening.
+
+**Codex must read `plan.md`, `additional-plan.md` and `docs/planning/progress.md` before coding; preserve and update the shared tracker after each coherent implementation task.** Reconcile any conflicting old wording (e.g. “Linux first”) in favor of A4–A6. Do not start server/dashboard work until Phase 1 cross-platform static-mode requirements have been implemented to the extent test infrastructure permits, with remaining native verification clearly recorded as blockers.
 
 
 ## A7. Mandatory repository separation (new requirement)
@@ -406,7 +407,7 @@ Agent PRs [#102](https://github.com/peerimeter/peerimeter-agent/pull/102) and
 [#135](https://github.com/peerimeter/peerimeter-agent/pull/135) cover concurrent
 runtimes and dynamic join, connect/disconnect and leave. The requirements below
 describe the full scope. Remaining acceptance is tracked in
-[Phase 7](progress.md#phase-7--follow-up).
+[Additional TODOs](progress.md#additional-todos).
 
 - When the installed service is running, `join` must enroll and register the new
   network with that service over authenticated local IPC. The service must

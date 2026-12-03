@@ -722,7 +722,7 @@ Build a reproducible `make test`, `make test-integration`, `make test-network` w
 
 ### Phase 3 — `peerimeter-service` repository, control plane, enrollment bundle and config sync
 
-The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the delivered Phase 3–5 milestones. The unchecked requirements below are tracked in [Phase 7](progress.md#phase-7--follow-up).
+The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the delivered Phase 3–5 milestones. MQTT is tracked in [Phase 7](progress.md#phase-7--mqtt-notifications-and-sync-recovery). The remaining requirements are tracked in [Additional TODOs](progress.md#additional-todos).
 
 - [x] Add Go server REST API, PostgreSQL migrations and a network/peer registry.
 - [ ] Add authoritative per-network revisions.
@@ -736,7 +736,7 @@ The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the del
 - [ ] Verify offline recovery and lifecycle isolation across platforms and complete administrator revocation. See [A12](additional-plan.md#a12-phase-3--multiple-networks-in-one-agent-service).
 - [x] Agent `sync` refreshes registrations and endpoints before fetching peer lists and applies updates to active configurations. It syncs all joined networks by default; `--network-id <network-id>` selects one. The agent `config` CLI command was removed; sync does not upload peer configuration.
 - [ ] Extend per-network sync with authoritative revisions, cached offline operation and notification recovery.
-- [ ] Integrate MQTT/TLS notifications and periodic API re-sync; test offline and missed-event reconciliation.
+- [ ] Phase 7: implement network-scoped MQTT/TLS notifications and periodic API re-sync, and verify offline and missed-event reconciliation.
 - [x] Maintain marked peer hosts-file records using WireGuard addresses and a maintained Go hosts-file library.
 - [ ] Finish DNS configurability and lifecycle verification. Derive each peer's hostname from a configurable template such as `$hostName.$networkName` and map it to that peer's **WireGuard tunnel address(es)** from its configured interface addresses. Do not put LAN/private-underlay addresses in these entries. Synchronize changes when peers join, rename, change WireGuard address, or leave. Only edit an agent-owned marked block; preserve unrelated hosts-file content, make updates idempotent and atomic, validate DNS labels/templates and address conflicts, and remove only managed entries on leave/uninstall. Verify permissions, restart recovery and behavior on Linux, macOS and Windows; clearly report when required privileges prevent an update.
 
@@ -744,15 +744,15 @@ The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the del
 
 ### Phase 4 — STUN, direct NAT traversal, self-healing (critical path)
 - [ ] Validate STUN socket mapping versus actual WG source port on every relevant backend.
-- [ ] Discover each agent's LAN/private-underlay addresses separately from its WireGuard tunnel addresses; exchange and select reachable same-LAN addresses as direct peer endpoints, with tests proving same-network peers use their internal addresses when available.
+- [x] Discover and exchange private-underlay addresses separately from WireGuard addresses. Same-LAN peers select reachable private endpoints, as confirmed by the project owner. Hosts-file records use WireGuard addresses.
 - [x] Agents register their WireGuard public key, listen port, primary physical interface and local addresses. The file backend persists each node's registration as its own YAML file. Merged service PR #16 stores PostgreSQL registrations in JSONB. `sync` refreshes the registration and best-effort public endpoint before fetching peers; if STUN cannot bind the tunnel's UDP port, it retains the last registered public endpoint. Never upload private keys.
 - [ ] Exchange public endpoint candidates and coordinate bounded, simultaneous UDP hole-punch attempts; apply selected endpoints to the existing WireGuard session without exposing tunnel traffic to the service.
 - [x] Report primary physical Ethernet/Wi-Fi addresses and CIDRs.
-- [ ] Verify underlay interface selection and reachable endpoints in the native matrix. A shared public IP or overlapping RFC1918 prefix alone provides insufficient evidence of reachability.
+- [ ] Verify underlay interface selection and direct NAT recovery across the remaining native and mixed-OS test scenarios. A shared public IP or overlapping RFC1918 prefix alone provides insufficient evidence of reachability.
 - [x] Implement endpoint candidate discovery/exchange, dynamic endpoint updates, network-event monitoring, health probes and bounded recovery.
 - [ ] Test public IP/port changes, packet loss, sleep/wake, control-plane outages and failed direct connections.
 - [x] Keep the **no relay** policy.
-- [ ] Document verified NAT/firewall limits after running the Phase 7 test matrix.
+- [ ] Document verified NAT/firewall limits after running the remaining test matrix.
 
 **Phase 3/4 user-prioritized increment (2026-11-16; sync registration completed 2026-11-17):** `sync` publishes the current node registration before peer exchange. Agents report only their primary physical ethernet/Wi-Fi interface's addresses/CIDRs; the file backend stores registrations separately as YAML and merged service PR #16 adds PostgreSQL JSONB storage. This does not complete automatic hole punching or network-change recovery. Preserve API-free static mode. Connectivity remains direct-only; symmetric NAT and UDP-blocking firewalls remain unsupported and must be reported, never silently relayed.
 
@@ -767,15 +767,19 @@ The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the del
 - [x] Show service-backed connection observations in a peer-health graph and endpoint audit timeline.
 - [ ] Restore green dashboard browser CI, finish diagnostics acceptance and verify HTTPS reverse-proxy deployment.
 
-**Done when:** users can securely sign in, administer networks/peers, and create join bundles through the browser; production SSO is configured and verified. Remaining acceptance is tracked in Phase 7.
+**Done when:** users can securely sign in, administer networks/peers, and create join bundles through the browser; production SSO is configured and verified. Remaining acceptance is tracked under Additional TODOs.
 
 ### Phase 6 — Remote-safe agent self-update
 
 The [Phase 6 specification](progress.md#phase-6--remote-safe-agent-self-update) defines the maintenance tunnel lifecycle, platform support and SSH acceptance checks.
 
-### Phase 7 — Follow-up
+### Phase 7 — MQTT notifications and sync recovery
 
-The [Phase 7 checklist](progress.md#phase-7--follow-up) groups deferred work from Phases 3–5 with the gateway, resilience and release scope below.
+The [Phase 7 specification](progress.md#phase-7--mqtt-notifications-and-sync-recovery) covers authenticated notifications, the versioned message contract and recovery through API reconciliation.
+
+### Additional TODOs
+
+The [Additional TODOs](progress.md#additional-todos) group deferred work from Phases 3–5 with the gateway, resilience and release scope below. The roadmap percentage uses only the numbered phases.
 
 #### External WireGuard clients via Linux gateway
 - [ ] Gateway external WG interface, separate address pool and client registration/revocation.
