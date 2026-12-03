@@ -5,7 +5,7 @@
 ## Current status
 
 - **Active work:** ✅ Phases 0–2 complete; 🔄 Phases 3–5 in progress.
-- **Latest verified milestone (2026-12-03):** The actionable independent `review-sol` findings have been addressed across infrastructure, shared docs/site, service, dashboard and agent; all related PRs are merged. See the summary below. Remaining cross-component deployment verification is recorded in [`additional-plan.md`](additional-plan.md).
+- **Latest verified milestone (2026-12-03):** The actionable independent `review-sol` findings have been addressed across shared docs/site, service, dashboard and agent; all related PRs are merged. See the summary below. Remaining cross-component deployment verification is recorded in [`additional-plan.md`](additional-plan.md).
 - **Latest verified milestone (2026-11-29):** Service PR [#36](https://github.com/peerimeter/peerimeter-service/pull/36) and agent PR [#111](https://github.com/peerimeter/peerimeter-agent/pull/111) merged. The service rejects a public `IP:port` already registered by another node in the same network, preserves same-node registration refreshes, canonicalizes endpoints, and enforces uniqueness with a PostgreSQL partial index. The agent retries a join with higher WireGuard/STUN ports after that typed conflict and retries transient service API failures up to five times with exponential backoff. The static config validator reports the duplicate endpoint and both peer indexes. Service CI and CodeRabbit passed; agent Linux, macOS, Windows, package cross-compilation and required `check` passed (workflow run [46254751043](https://github.com/peerimeter/peerimeter-agent/actions/runs/46254751043)). Agent CodeRabbit findings were fixed, but its final rerun was skipped; Gemini reviews found no actionable issues. Agent main is at `18f4daf`; service main is at `04ed792`.
 - **Previous verified milestone (2026-11-29):** Agent PRs [#107](https://github.com/peerimeter/peerimeter-agent/pull/107), [#109](https://github.com/peerimeter/peerimeter-agent/pull/109), and [#110](https://github.com/peerimeter/peerimeter-agent/pull/110) merged. The agent manages peer hosts-file entries across platforms using WireGuard addresses, and root `sync` can find the invoking sudo user's managed state while keeping the root runtime. Linux, macOS and Windows CI, package cross-compilation, the required `check`, and GitHub CodeRabbit passed for PR #110 (run [46225591339](https://github.com/peerimeter/peerimeter-agent/actions/runs/46225591339)); Gemini review found no actionable findings. Main was at `e7e4565`.
 - **Earlier verified milestone (2026-11-17):** Agent PRs [#68](https://github.com/peerimeter/peerimeter-agent/pull/68), [#69](https://github.com/peerimeter/peerimeter-agent/pull/69), [#70](https://github.com/peerimeter/peerimeter-agent/pull/70), and [#71](https://github.com/peerimeter/peerimeter-agent/pull/71) merged. The agent `config` CLI command, including `pull/push`, is removed; managed `sync` refreshes this node's registration, fetches peer records, and applies them to the running agent config. PR #71 fixed the intermittent macOS full-uninstall failure caused by a runtime marker disappearing during extended-permission inspection. PR #71's native build/tests, WireGuard integration, packages, action-lock, and CodeRabbit checks passed on Linux, macOS and Windows (workflow run [44194689880](https://github.com/peerimeter/peerimeter-agent/actions/runs/44194689880)); the follow-up `main` run [44195585597](https://github.com/peerimeter/peerimeter-agent/actions/runs/44195585597) also passed every job, including macOS integration.
@@ -17,19 +17,35 @@
 
 The review fixes are merged across the project repositories:
 
-- **Infrastructure and shared docs/site:** hardened Railway deployment and
-  secret handling, clarified project setup/status guidance, and recorded the
-  remaining deployment checks (infra PR #12; docs/site PRs #80, #82 and #83).
+- **Shared docs/site:** clarified project setup/status guidance and recorded
+  the remaining deployment checks (PRs [#80](https://github.com/peerimeter/.github/pull/80),
+  [#82](https://github.com/peerimeter/.github/pull/82) and
+  [#83](https://github.com/peerimeter/.github/pull/83)).
 - **Service:** improved login-origin and migration guidance, added migration
   recovery and backup-restore coverage, typed field validation errors, and
-  returned peer display names in the list read model (PRs #45–#50).
+  returned peer display names in the list read model (PRs
+  [#45](https://github.com/peerimeter/peerimeter-service/pull/45),
+  [#46](https://github.com/peerimeter/peerimeter-service/pull/46),
+  [#47](https://github.com/peerimeter/peerimeter-service/pull/47),
+  [#48](https://github.com/peerimeter/peerimeter-service/pull/48),
+  [#49](https://github.com/peerimeter/peerimeter-service/pull/49) and
+  [#50](https://github.com/peerimeter/peerimeter-service/pull/50)).
 - **Dashboard:** corrected login and registration messaging, handled blocked
   browser storage, retained peer lists during refresh, improved accessibility
   and mobile layout, updated auth guidance, and consumed peer-list names (PRs
-  #34–#38 and #40).
+  [#34](https://github.com/peerimeter/peerimeter-dashboard/pull/34),
+  [#35](https://github.com/peerimeter/peerimeter-dashboard/pull/35),
+  [#36](https://github.com/peerimeter/peerimeter-dashboard/pull/36),
+  [#37](https://github.com/peerimeter/peerimeter-dashboard/pull/37),
+  [#38](https://github.com/peerimeter/peerimeter-dashboard/pull/38) and
+  [#40](https://github.com/peerimeter/peerimeter-dashboard/pull/40)).
 - **Agent:** removed a stale installer release fallback, made YAML/CLI/service
   diagnostics safer and more specific, and updated vulnerable Go modules (PRs
-  #128–#132).
+  [#128](https://github.com/peerimeter/peerimeter-agent/pull/128),
+  [#129](https://github.com/peerimeter/peerimeter-agent/pull/129),
+  [#130](https://github.com/peerimeter/peerimeter-agent/pull/130),
+  [#131](https://github.com/peerimeter/peerimeter-agent/pull/131) and
+  [#132](https://github.com/peerimeter/peerimeter-agent/pull/132)).
 
 The remaining end-to-end checks are the Compose smoke for both storage backends,
 a real-browser session-cookie login, and auth/health verification behind a
@@ -373,7 +389,7 @@ Status must be one of: **not run / passed / failed / blocked**. Do not change an
 
 ## Next steps
 
-1. Complete the remaining review-sol docs and infrastructure PR gates and record their final merge or configuration-blocked status.
+1. Complete the cross-component deployment checks recorded in `additional-plan.md`.
 2. Continue managed enrollment, per-device revocation/leave and runtime revision recovery while retaining offline static WireGuard operation.
 3. Add reachable mixed-OS VM tests and later NAT/disruption recovery tests without treating cross-builds as runtime proof; keep the unverified scenarios explicitly listed.
 
