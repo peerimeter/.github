@@ -20,12 +20,13 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
 | 6 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-6--remote-safe-agent-self-update). |
 | 7 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-7--mqtt-notifications-and-sync-recovery). |
+| 8 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-8--node-and-network-access-control). |
 
 ## Current status
 
-- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phases 6 and 7 are planned.
+- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phases 6–8 are planned.
 - **Next milestone** — [Preserve SSH access during agent self-update](#phase-6--remote-safe-agent-self-update).
-- **After Phase 6** — [Phase 7](#phase-7--mqtt-notifications-and-sync-recovery) covers MQTT implementation. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
+- **After Phase 6** — [Phase 7](#phase-7--mqtt-notifications-and-sync-recovery) covers MQTT implementation, followed by [Phase 8](#phase-8--node-and-network-access-control) for node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Phase 3–5 scope review — 2026-12-03
 
@@ -336,6 +337,15 @@ Keep a separate SSH path available while `self-update` restarts the main agent.
   converge after missed events, reconnects or broker outages.
 - Verify network isolation, missed-event recovery and eventual convergence
   after the broker returns. WireGuard traffic stays peer to peer.
+
+## Phase 8 — Node and network access control
+
+- Define access control policies that specify which nodes can reach other
+  nodes and which networks they can reach.
+- Enforce policy consistently in service-managed configuration and agent
+  synchronization, including policy updates and revocation.
+- Verify allowed and denied node-to-node and node-to-network traffic, including
+  isolation between networks and behavior after a node or policy is removed.
 
 ## Additional TODOs
 
