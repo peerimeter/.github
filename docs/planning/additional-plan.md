@@ -432,14 +432,11 @@ describe the full scope. Remaining acceptance is tracked in
   credential scope explicitly; never accidentally reuse one network's credentials.
 - Give each network independent interface ownership, listen-port allocation,
   reconciliation, API/MQTT subscriptions, cached offline operation and failure state.
-- Extend `sync --network-id <network-id>` to the concurrent service runtime:
-  refresh and publish only the selected node's registration and endpoint
-  candidates, then fetch and apply that network's authoritative peer state.
-  The current one-runtime implementation already performs this sequence for
-  its active network, selecting the only saved network automatically and
-  requiring `--network-id` when more than one is saved. Sync must not upload
-  peer configuration. The agent's `config` CLI command was removed;
-  service-side configuration API endpoints remain a separate API surface.
+- `sync` refreshes each selected node's registration and endpoint information,
+  fetches the peer list for that network, and applies it to its running
+  configuration. By default it processes all joined networks. Use
+  `--network-id <network-id>` to select one. The service-side configuration API
+  remains available separately.
 - Expose `peerimeter-agent networks` as an overview of every managed network. In
   managed mode, `status`, `wg show` and `diagnose` accept
   `--network <network-id>` and require it when the target is ambiguous. `sync`
