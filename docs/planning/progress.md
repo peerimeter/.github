@@ -334,6 +334,20 @@ found one cancellation-handling issue; commit
 [`982840f`](https://github.com/peerimeter/peerimeter-agent/commit/982840f3fe15b68f16dd5a9aac068af892067824)
 fixed it and added a focused regression test before merge.
 
+Follow-up agent PR [#148](https://github.com/peerimeter/peerimeter-agent/pull/148)
+merged at `96e95f1274d31c39e5d8e8e89a6e8140d9dcfe6f` and published agent
+release [`v0.56.1`](https://github.com/peerimeter/peerimeter-agent/releases/tag/v0.56.1).
+The consent page now defaults the credential label to the resolved node ID, and
+the saved join-token conflict gives safe local cleanup and peer-identity
+recovery guidance. Its Linux, macOS, Windows, cross-compile, aggregate checks
+and release passed in workflow
+[#47333515521](https://github.com/peerimeter/peerimeter-agent/actions/runs/47333515521).
+Dashboard PR [#45](https://github.com/peerimeter/peerimeter-dashboard/pull/45)
+merged at `e7aa912a084f1355fdd697992a2949be09d23276`; a new tab now restores an
+active shared service cookie using the remembered service URL, while API keys
+remain tab-scoped. Dashboard CI and its Pages deployment passed in workflow
+[#47333513689](https://github.com/peerimeter/peerimeter-dashboard/actions/runs/47333513689).
+
 Phase 6 remains **in progress** until the browser-to-service-to-agent flow is
 verified end to end against the deployed service, including real dashboard
 consent, callback/code redemption, revocation blocking subsequent API access,
