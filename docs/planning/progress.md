@@ -18,19 +18,20 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 3 — Server + join bundles + sync | ✅ Complete | Core managed enrollment, concurrent network lifecycle, sync, persistence and peer DNS delivered. See the [scope review](#phase-35-scope-review--2026-12-03) and [follow-up](#additional-todos). |
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
-| 6 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-6--remote-safe-agent-self-update). |
-| 7 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-7--mqtt-notifications-and-sync-recovery). |
-| 8 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-8--node-and-network-access-control). |
+| 6 — Browser OAuth enrollment + CLI credentials | ⬜ Not started | [Browser OAuth, multi-network consent, and dashboard-managed revocable CLI credentials](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
+| 7 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-7--remote-safe-agent-self-update). |
+| 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
+| 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
 **Homepage estimate:** Completed phases count as 1, in-progress phases as 0.5,
-and planned phases as 0. With 6 complete, 0 in progress and 3 planned,
-`(6 + 0.5 × 0) ÷ 9 = 67%` (rounded). Additional TODOs are excluded.
+and planned phases as 0. With 6 complete, 0 in progress and 4 planned,
+`(6 + 0.5 × 0) ÷ 10 = 60%` (rounded). Additional TODOs are excluded.
 
 ## Current status
 
-- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phases 6–8 are planned.
-- **Next milestone** — [Preserve SSH access during agent self-update](#phase-6--remote-safe-agent-self-update).
-- **After Phase 6** — [Phase 7](#phase-7--mqtt-notifications-and-sync-recovery) covers MQTT implementation, followed by [Phase 8](#phase-8--node-and-network-access-control) for node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
+- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phases 6–9 are planned.
+- **Next milestone** — [Browser OAuth enrollment and manageable CLI credentials](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
+- **After Phase 6** — [Phase 7](#phase-7--remote-safe-agent-self-update) covers maintenance access during agent updates; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Phase 3–5 scope review — 2026-12-03
 
@@ -294,7 +295,15 @@ load-balancer image's environment/port/health behavior also needs a deployment
 spike. Render and Railway free allocations may not keep this path reliably
 available, so the free-tier version is for evaluation.
 
-## Phase 6 — Remote-safe agent self-update
+## Phase 6 — Browser OAuth enrollment and managed CLI credentials
+
+The requirements for prompt-based API URL entry, browser authorization with a
+loopback callback, multi-network consent, and dedicated revocable CLI/device
+credentials are specified in
+[additional-plan.md A14](additional-plan.md#a14-phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
+Implementation and verification have not started.
+
+## Phase 7 — Remote-safe agent self-update
 
 Keep a separate SSH path available while `self-update` restarts the main agent.
 
@@ -332,7 +341,7 @@ Keep a separate SSH path available while `self-update` restarts the main agent.
   fresh main-network SSH login. Verify that a failed maintenance preflight
   leaves the main service running.
 
-## Phase 7 — MQTT notifications and sync recovery
+## Phase 8 — MQTT notifications and sync recovery
 
 - Implement authenticated, network-scoped MQTT notifications over TLS and
   define a versioned message contract across the agent and service.
@@ -342,7 +351,7 @@ Keep a separate SSH path available while `self-update` restarts the main agent.
 - Verify network isolation, missed-event recovery and eventual convergence
   after the broker returns. WireGuard traffic stays peer to peer.
 
-## Phase 8 — Node and network access control
+## Phase 9 — Node and network access control
 
 - Define access control policies that specify which nodes can reach other
   nodes and which networks they can reach.

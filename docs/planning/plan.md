@@ -718,11 +718,11 @@ Build a reproducible `make test`, `make test-integration`, `make test-network` w
 
 **Done when:** the operator can explicitly update the installed agent, unsafe or mismatched packages are refused, failed readiness restores the previous installation, and native platform CI verifies the update and recovery paths. See [progress.md](progress.md) and agent PRs [#37](https://github.com/peerimeter/peerimeter-agent/pull/37), [#38](https://github.com/peerimeter/peerimeter-agent/pull/38), and [#39](https://github.com/peerimeter/peerimeter-agent/pull/39).
 
-[Phase 6](progress.md#phase-6--remote-safe-agent-self-update) covers maintenance SSH during updates.
+[Phase 7](progress.md#phase-7--remote-safe-agent-self-update) covers maintenance SSH during updates.
 
 ### Phase 3 — `peerimeter-service` repository, control plane, enrollment bundle and config sync
 
-The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the delivered Phase 3–5 milestones. MQTT is tracked in [Phase 7](progress.md#phase-7--mqtt-notifications-and-sync-recovery). The remaining requirements are tracked in [Additional TODOs](progress.md#additional-todos).
+The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the delivered Phase 3–5 milestones. MQTT is tracked in [Phase 8](progress.md#phase-8--mqtt-notifications-and-sync-recovery). The remaining requirements are tracked in [Additional TODOs](progress.md#additional-todos).
 
 - [x] Add Go server REST API, PostgreSQL migrations and a network/peer registry.
 - [ ] Add authoritative per-network revisions.
@@ -736,7 +736,7 @@ The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the del
 - [ ] Verify offline recovery and lifecycle isolation across platforms and complete administrator revocation. See [A12](additional-plan.md#a12-phase-3--multiple-networks-in-one-agent-service).
 - [x] Agent `sync` refreshes registrations and endpoints before fetching peer lists and applies updates to active configurations. It syncs all joined networks by default; `--network-id <network-id>` selects one. The agent `config` CLI command was removed; sync does not upload peer configuration.
 - [ ] Extend per-network sync with authoritative revisions, cached offline operation and notification recovery.
-- [ ] Phase 7: implement network-scoped MQTT/TLS notifications and periodic API re-sync, and verify offline and missed-event reconciliation.
+- [ ] Phase 8: implement network-scoped MQTT/TLS notifications and periodic API re-sync, and verify offline and missed-event reconciliation.
 - [x] Maintain marked peer hosts-file records using WireGuard addresses and a maintained Go hosts-file library.
 - [ ] Finish DNS configurability and lifecycle verification. Derive each peer's hostname from a configurable template such as `$hostName.$networkName` and map it to that peer's **WireGuard tunnel address(es)** from its configured interface addresses. Do not put LAN/private-underlay addresses in these entries. Synchronize changes when peers join, rename, change WireGuard address, or leave. Only edit an agent-owned marked block; preserve unrelated hosts-file content, make updates idempotent and atomic, validate DNS labels/templates and address conflicts, and remove only managed entries on leave/uninstall. Verify permissions, restart recovery and behavior on Linux, macOS and Windows; clearly report when required privileges prevent an update.
 
@@ -769,13 +769,25 @@ The [scope review](progress.md#phase-35-scope-review--2026-12-03) closes the del
 
 **Done when:** users can securely sign in, administer networks/peers, and create join bundles through the browser; production SSO is configured and verified. Remaining acceptance is tracked under Additional TODOs.
 
-### Phase 6 — Remote-safe agent self-update
+### Phase 6 — Browser OAuth enrollment and managed CLI credentials
 
-The [Phase 6 specification](progress.md#phase-6--remote-safe-agent-self-update) defines the maintenance tunnel lifecycle, platform support and SSH acceptance checks.
+Implement the browser authorization, multi-network consent, and dedicated
+revocable CLI/device credential flow described in
+[additional-plan.md A14](additional-plan.md#a14-phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 
-### Phase 7 — MQTT notifications and sync recovery
+### Phase 7 — Remote-safe agent self-update
 
-The [Phase 7 specification](progress.md#phase-7--mqtt-notifications-and-sync-recovery) covers authenticated notifications, the versioned message contract and recovery through API reconciliation.
+The [Phase 7 specification](progress.md#phase-7--remote-safe-agent-self-update) defines the maintenance tunnel lifecycle, platform support and SSH acceptance checks.
+
+### Phase 8 — MQTT notifications and sync recovery
+
+The [Phase 8 specification](progress.md#phase-8--mqtt-notifications-and-sync-recovery) covers authenticated notifications, the versioned message contract and recovery through API reconciliation.
+
+### Phase 9 — Node and network access control
+
+Define and enforce which nodes can reach other nodes and networks. Verify
+allowed and denied traffic, network isolation, and policy behavior after node
+or policy removal; see the [Phase 9 specification](progress.md#phase-9--node-and-network-access-control).
 
 ### Additional TODOs
 
