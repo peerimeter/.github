@@ -359,9 +359,10 @@ responses.
    access.
 4. On approval, the dashboard/API redirects a short-lived, single-use
    authorization code to the exact loopback callback URI registered for this
-   CLI attempt. The CLI validates state, exchanges the code with its PKCE
-   verifier, and receives the result directly over loopback. Do not require
-   copying a code or token in the normal flow. Codes must be scoped to the
+   CLI attempt. The CLI validates state, then exchanges the code with its PKCE
+   verifier over HTTPS; the API returns the credential response to the CLI's
+   HTTPS client, not through the browser redirect or loopback callback. Do not
+   require copying a code or token in the normal flow. Codes must be scoped to the
    client, callback URI, selected networks and user, expire quickly, and be
    atomically redeemable once. Denial, timeout, malformed callbacks and browser
    cancellation must terminate cleanly and leave no partial enrollment.
