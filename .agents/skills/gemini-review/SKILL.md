@@ -33,17 +33,18 @@ Use that override only if the CLI's command runner reproduces the sandbox failur
 
 ### Headless fallback
 
-If there is no controlling TTY, retrieve the selected diff from the target repository outside `agy` and write it to a uniquely named temporary file inside that repository. Run `agy` with `--print` instead of `--prompt-interactive`, and tell it to read the temporary diff and changed files with file tools only; do not ask it to run terminal commands. Keep the same model, effort, and session-only settings. Remove the temporary file after the review and report that `agy` could not run Git itself. Do not pass a large diff as a shell argument or relax tool permissions to bypass the missing TTY. If file access or review still requires an unavailable terminal prompt, report that the fallback could not run.
+If there is no controlling TTY, pipe the selected diff into `agy` as a streamed user prompt. This avoids creating a temporary file or passing a large diff as a shell argument. Use `jq` to JSON-encode the prompt safely, and ask `agy` to inspect changed files and relevant context with file tools only; do not ask it to run terminal commands. Keep the same model, effort, and session-only settings, and report that `agy` did not run Git itself. Do not relax tool permissions to bypass the missing TTY. If file access or review still requires an unavailable terminal prompt, report that the fallback could not run.
 
-Example for tracked local changes, run from the target repository:
+Example for tracked local changes, run from the target repository (requires `jq`):
 
 ```bash
-review_diff_file=$(mktemp "$PWD/.gemini-review.diff.XXXXXX")
-trap 'rm -f -- "$review_diff_file"' EXIT
-git diff --no-ext-diff --no-textconv HEAD -- > "$review_diff_file"
-agy --settings '{"agentMode":"","enableTerminalSandbox":false,"toolPermission":"request-review"}' \
-  --model gemini-4-hydrogen-low --effort low --print \
-  "Review the tracked local changes in this repository. Read the diff at $review_diff_file and inspect the changed files and relevant source context with file tools only. Do not use terminal tools or edit files. Report actionable findings with severity and file/line references, or state that you found none."
+git diff --no-ext-diff --no-textconv HEAD -- |
+  jq -Rsc --arg prompt 'Review the tracked local changes using exactly `git diff --no-ext-diff --no-textconv HEAD --`. Inspect changed files and relevant source context with file tools only. Do not use terminal tools or edit files. Report actionable findings with severity and file/line references, or state that you found none. The selected diff follows:' \
+    '{event:"user",message:{content:($prompt + "\n\n" + .)}}' |
+  agy --settings '{"agentMode":"","enableTerminalSandbox":false,"toolPermission":"request-review"}' \
+    --model gemini-4-hydrogen-low --effort low \
+    --input-format stream-json --output-format stream-json |
+  jq -r 'select(.event == "result") | .result.response'
 ```
 
 ## Large changes
