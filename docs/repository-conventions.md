@@ -6,6 +6,15 @@ in a repository.
 
 ## Changes and commits
 
+- Do all repository work in a dedicated Git worktree created for that task or
+  pull request. Keep the primary checkout untouched, and use a separate
+  worktree for each repository in a cross-repository change.
+- Create the worktree's feature branch from the latest `origin/main`. Keep one
+  task or pull request in each worktree; do not carry unrelated working-tree
+  changes into its branch.
+- After a pull request merges, update the local base checkout as needed, then
+  remove only the worktree and branch created for that task. Preserve every
+  unrelated worktree and its changes.
 - Keep each repository buildable and reviewable. Make commits only in the
   repository that owns the files; sibling repositories have separate histories
   and require separate commits and pull requests.
