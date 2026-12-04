@@ -405,9 +405,11 @@ than reusing a user's dashboard session or a generic enrollment token:
 
 ### Acceptance criteria
 
-- [ ] With no token input and no `--api-url`, an interactive terminal prompts
+- [x] With no token input and no `--api-url`, an interactive terminal prompts
   for the API URL; non-interactive use exits with actionable guidance.
-- [ ] `join --api-url <url>` starts the same flow without prompting for the URL.
+- [x] `join --api-url <url>` starts the same flow without prompting for the URL.
+  A missing URL scheme defaults to `https://`; explicit HTTP remains subject to
+  the documented loopback and opt-in restrictions.
 - [ ] The browser opens to the dashboard, login and multi-network selection
   work, and approval completes through the local callback without manual code
   copying.
@@ -419,10 +421,14 @@ than reusing a user's dashboard session or a generic enrollment token:
 - [ ] A dedicated CLI/device credential is protected locally, visible as
   revocable metadata in the dashboard, and revocation blocks subsequent API
   authentication. Cached offline behavior is documented and verified.
-- [ ] Existing `join --token`, `--token-file`, and stdin flows remain supported
+- [x] Existing `join --token`, `--token-file`, and stdin flows remain supported
   and do not unexpectedly launch a browser or prompt for an API URL.
 - [ ] Native CLI, service and dashboard checks pass; cross-component browser
   authorization and callback behavior is verified end to end.
+
+The checked CLI criteria are covered by merged agent PR #147 and its native
+CI. The other unchecked criteria remain acceptance work; see the
+[Phase 6 progress record](progress.md#phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 
 ## A6. Revised execution order and Codex instructions
 

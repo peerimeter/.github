@@ -18,19 +18,19 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 3 — Server + join bundles + sync | ✅ Complete | Core managed enrollment, concurrent network lifecycle, sync, persistence and peer DNS delivered. See the [scope review](#phase-35-scope-review--2026-12-03) and [follow-up](#additional-todos). |
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
-| 6 — Browser OAuth enrollment + CLI credentials | ⬜ Not started | [Browser OAuth, multi-network consent, and dashboard-managed revocable CLI credentials](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
+| 6 — Browser OAuth enrollment + CLI credentials | 🔄 In progress | Browser enrollment, consent, managed credentials, and revocation are implemented across the service, dashboard, and agent; live cross-component acceptance remains. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
 | 7 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-7--remote-safe-agent-self-update). |
 | 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
 | 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
 **Homepage estimate:** Completed phases count as 1, in-progress phases as 0.5,
-and planned phases as 0. With 6 complete, 0 in progress and 4 planned,
-`(6 + 0.5 × 0) ÷ 10 = 60%` (rounded). Additional TODOs are excluded.
+and planned phases as 0. With 6 complete, 1 in progress and 3 planned,
+`(6 + 0.5 × 1) ÷ 10 = 65%` (rounded). Additional TODOs are excluded.
 
 ## Current status
 
-- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phases 6–9 are planned.
-- **Next milestone** — [Browser OAuth enrollment and manageable CLI credentials](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
+- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 is implemented and in progress pending live end-to-end acceptance; Phases 7–9 are planned.
+- **Next milestone** — Complete [Phase 6 live end-to-end acceptance](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 - **After Phase 6** — [Phase 7](#phase-7--remote-safe-agent-self-update) covers maintenance access during agent updates; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Phase 3–5 scope review — 2026-12-03
@@ -297,11 +297,39 @@ available, so the free-tier version is for evaluation.
 
 ## Phase 6 — Browser OAuth enrollment and managed CLI credentials
 
-The requirements for prompt-based API URL entry, browser authorization with a
-loopback callback, multi-network consent, and dedicated revocable CLI/device
-credentials are specified in
+The implementation spans the service, dashboard and agent repositories. The
+service PR [#54](https://github.com/peerimeter/peerimeter-service/pull/54)
+delivered browser authorization-code/PKCE exchange, short-lived one-time codes,
+scoped revocable CLI credentials, exchange throttling and credential
+authentication. Release `v0.27.0` was deployed to both Railway service
+instances by home-infra workflow
+[#47320154112](https://github.com/peerimeter/peerimeter-home-infra/actions/runs/47320154112);
+both deployments and health checks succeeded. Dashboard PR
+[#44](https://github.com/peerimeter/peerimeter-dashboard/pull/44) added the
+consent and credential-management flows, including network selection and
+credential revocation. The user approved using the existing signed-in admin
+scope for this phase.
+
+Agent PR [#147](https://github.com/peerimeter/peerimeter-agent/pull/147) merged
+at `3c49f673e6d531ebd5740d7f18c5a9459bd97986`. It adds interactive and
+`--api-url` browser enrollment, loopback state/PKCE validation, protected
+per-network credentials, recovery and local-only leave. An API URL with no
+scheme now defaults to `https://`; explicit HTTP continues to follow the
+existing loopback and opt-in restrictions. Native Linux, macOS and Windows CI,
+cross-compilation, and the aggregate `check` passed in workflow
+[#47326053397](https://github.com/peerimeter/peerimeter-agent/actions/runs/47326053397).
+Review feedback was addressed and all PR conversations were resolved. CodeRabbit
+reported `neutral` on the final head because its review allowance was exhausted;
+an independent read-only review of `982840f3fe15b68f16dd5a9aac068af892067824`
+found one cancellation-handling issue, which was fixed and covered by a focused
+regression test before merge.
+
+Phase 6 remains **in progress** until the browser-to-service-to-agent flow is
+verified end to end against the deployed service, including real dashboard
+consent, callback/code redemption, revocation blocking subsequent API access,
+and cached offline behavior. This acceptance run has not yet been performed.
+The detailed requirements and acceptance checklist remain in
 [additional-plan.md A14](additional-plan.md#a14-phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
-Implementation and verification have not started.
 
 ## Phase 7 — Remote-safe agent self-update
 
