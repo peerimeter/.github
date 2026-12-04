@@ -7,8 +7,9 @@ in a repository.
 ## Changes and commits
 
 - Do all repository work in a dedicated Git worktree created for that task or
-  pull request. Keep the primary checkout untouched, and use a separate
-  worktree for each repository in a cross-repository change.
+  pull request. Do not edit project files in the primary checkout; it may be
+  used to fetch and fast-forward base branches as described below. Use a
+  separate worktree for each repository in a cross-repository change.
 - Create the worktree's feature branch from the latest `origin/main`. Keep one
   task or pull request in each worktree; do not carry unrelated working-tree
   changes into its branch.
