@@ -311,6 +311,118 @@ Acceptance criteria:
 - [ ] Static `run --config` still works without connectivity to the server.
 - [ ] Secret redaction, URL validation and CLI credential handling have tests.
 
+## A14. Phase 6 — Browser OAuth enrollment and managed CLI credentials
+
+### Objective
+
+Allow an interactive user to join one or more networks without first obtaining
+or pasting an enrollment token. Preserve the existing token-based flow for
+automation and backward compatibility. When neither a token (flag, token file,
+or stdin) nor an API URL is supplied, prompt for the API URL and start a
+browser-based authorization flow. The resulting agent credential must be
+individually identifiable and manageable from the dashboard.
+
+### CLI entry and API URL resolution
+
+Support an explicit `--api-url` flag for the interactive flow. Resolve inputs
+in a documented order and never prompt for a token when token input is already
+available:
+
+1. If `--token`, `--token-file`, or token stdin is supplied, use the existing
+   join-bundle flow; `--api-url` is unnecessary because the bundle contains it.
+2. If no token input is supplied and `--api-url` is supplied, start browser
+   authorization against that API.
+3. If neither token input nor `--api-url` is supplied and stdin is a terminal,
+   prompt for the API URL and start browser authorization.
+4. If neither is supplied and stdin is not a terminal, fail with usage guidance
+   instead of hanging on a prompt.
+
+Validate the API URL with the same HTTPS-by-default rules as A5. Permit plain
+HTTP only through the existing deliberate development opt-in. Avoid logging
+credentials, authorization codes, callback URLs containing secrets, or token
+responses.
+
+### Browser authorization and callback
+
+1. The CLI creates a cryptographically random, single-use `state` and PKCE
+   verifier/challenge, then starts a loopback-only HTTP callback listener on an
+   available ephemeral port. Bind only to loopback; reject requests from other
+   hosts and validate `state` and the callback path before exchanging anything.
+2. The CLI opens the system browser to the API's authorization endpoint, which
+   redirects to the dashboard. If browser opening is unavailable, print the
+   authorization URL for the user to open manually; this URL must not itself
+   grant access.
+3. The user signs in to the dashboard, selects one or more networks, reviews
+   the requested CLI/device access, and explicitly approves it. The dashboard
+   must enforce the signed-in user's existing network membership and role
+   permissions; the CLI cannot request arbitrary network IDs or grant itself
+   access.
+4. On approval, the dashboard/API redirects a short-lived, single-use
+   authorization code to the exact loopback callback URI registered for this
+   CLI attempt. The CLI validates state, exchanges the code with its PKCE
+   verifier, and receives the result directly over loopback. Do not require
+   copying a code or token in the normal flow. Codes must be scoped to the
+   client, callback URI, selected networks and user, expire quickly, and be
+   atomically redeemable once. Denial, timeout, malformed callbacks and browser
+   cancellation must terminate cleanly and leave no partial enrollment.
+5. After successful authorization, the service provisions/registers the device
+   and all approved network memberships, either transactionally or with an
+   explicit recoverable result that identifies partial failures. The CLI
+   confirms which networks were accepted and managed. Apply the networks to
+   the existing service when running, following A12's local IPC and isolation
+   requirements.
+
+Use OAuth Authorization Code with PKCE or an equivalent standard, reviewed
+loopback authorization design. Do not put long-lived credentials in the
+browser redirect, URL query, shell history, or process arguments. Bind the
+callback to loopback only, use unpredictable state, enforce exact redirect URI
+matching, rate-limit exchanges, and make codes short-lived and one-time. The
+service remains authoritative for identity, authorization, membership and
+device registration.
+
+### Dedicated manageable CLI credential
+
+The preferred outcome is a dedicated, revocable CLI/device credential rather
+than reusing a user's dashboard session or a generic enrollment token:
+
+- Issue a unique credential per CLI installation/device, scoped to the
+  authorized device and approved network memberships, with an explicit name,
+  creation/last-used timestamps and revocation status.
+- Store the credential in the agent's protected local credential store; never
+  store it in plaintext config, logs, status output, or the dashboard.
+- Let the dashboard list CLI/device credentials and their networks, show
+  non-secret metadata, and revoke an individual credential. Revocation must
+  prevent future API authentication and stop or remove managed memberships in
+  accordance with the product's documented policy; define behavior for cached
+  offline tunnels explicitly.
+- Support credential rotation/renewal without requiring the user to repeat
+  dashboard login when the current credential is still valid. Keep device
+  authentication separate from WireGuard private keys and dashboard sessions.
+- A user may authorize one or multiple networks in one flow. If some network
+  registrations fail, report each result and provide a safe retry path without
+  duplicating successful registrations or leaving untracked credentials.
+
+### Acceptance criteria
+
+- [ ] With no token input and no `--api-url`, an interactive terminal prompts
+  for the API URL; non-interactive use exits with actionable guidance.
+- [ ] `join --api-url <url>` starts the same flow without prompting for the URL.
+- [ ] The browser opens to the dashboard, login and multi-network selection
+  work, and approval completes through the local callback without manual code
+  copying.
+- [ ] State, PKCE, loopback binding, callback validation, expiry, one-time code
+  redemption, denial and cancellation are covered by tests and security review.
+- [ ] One or multiple authorized networks are registered and managed by the
+  running service without disrupting existing networks; partial failures are
+  recoverable and accurately reported.
+- [ ] A dedicated CLI/device credential is protected locally, visible as
+  revocable metadata in the dashboard, and revocation blocks subsequent API
+  authentication. Cached offline behavior is documented and verified.
+- [ ] Existing `join --token`, `--token-file`, and stdin flows remain supported
+  and do not unexpectedly launch a browser or prompt for an API URL.
+- [ ] Native CLI, service and dashboard checks pass; cross-component browser
+  authorization and callback behavior is verified end to end.
+
 ## A6. Revised execution order and Codex instructions
 
 1. **Phase 0:** cross-platform project baseline, versioned static JSON model, functional offline config validation, CLI command/argument contracts, and testable lifecycle/adapter interfaces. Native build/unit/CLI validation and early backend feasibility checks belong here. Runtime-dependent CLI commands must explicitly report unavailable until Phase 1; operational tunnels and local status/`wg show` are not Phase 0 completion gates.
@@ -319,8 +431,10 @@ Acceptance criteria:
 4. **Phase 3:** central API, PostgreSQL, join bundles (`api_url` + `enrollment_token`), MQTT and online config provider, reusing static mode's reconciler.
 5. **Phase 4:** STUN, direct NAT traversal, dynamic IP recovery/self-healing.
 6. **Phase 5:** browser dashboard and GitHub SSO.
-7. **Phase 6:** maintenance WireGuard access during agent self-update.
-8. **Phase 7:** MQTT notifications and sync recovery.
+7. **Phase 6:** browser OAuth enrollment, multi-network consent, and dedicated
+   manageable CLI/device credentials (A14).
+8. **Phase 7:** maintenance WireGuard access during agent self-update.
+9. **Phase 8:** MQTT notifications and sync recovery.
 
 [Additional TODOs](progress.md#additional-todos) include gateway support, cross-platform resilience, packaging and hardening.
 
