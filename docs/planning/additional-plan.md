@@ -406,7 +406,12 @@ than reusing a user's dashboard session or a generic enrollment token:
 ### Acceptance criteria
 
 - [x] With no token input and no `--api-url`, an interactive terminal prompts
-  for the API URL; non-interactive use exits with actionable guidance.
+  for the API URL.
+- [ ] In non-interactive mode, `--api-url` starts browser authorization without
+  waiting for token stdin; without `--api-url`, a missing token exits promptly
+  with guidance. The current CLI defaults to reading token stdin, so an open
+  pipe with no data blocks until it sends data or closes. With `--api-url`, EOF
+  falls back to browser authorization; without it, EOF produces usage guidance.
 - [x] `join --api-url <url>` starts the same flow without prompting for the URL.
   A missing URL scheme defaults to `https://`; explicit HTTP remains subject to
   the documented loopback and opt-in restrictions.

@@ -319,10 +319,11 @@ existing loopback and opt-in restrictions. Native Linux, macOS and Windows CI,
 cross-compilation, and the aggregate `check` passed in workflow
 [#47326053397](https://github.com/peerimeter/peerimeter-agent/actions/runs/47326053397).
 Review feedback was addressed and all PR conversations were resolved. CodeRabbit
-reported `neutral` on the final head because its review allowance was exhausted;
-an independent read-only review of `982840f3fe15b68f16dd5a9aac068af892067824`
-found one cancellation-handling issue, which was fixed and covered by a focused
-regression test before merge.
+reported `neutral` on the final head because its review allowance was exhausted.
+An independent read-only review of `95f17d1c504960578fd3b0c3a0e053e542b2688d`
+found one cancellation-handling issue; commit
+[`982840f`](https://github.com/peerimeter/peerimeter-agent/commit/982840f3fe15b68f16dd5a9aac068af892067824)
+fixed it and added a focused regression test before merge.
 
 Phase 6 remains **in progress** until the browser-to-service-to-agent flow is
 verified end to end against the deployed service, including real dashboard
