@@ -19,7 +19,7 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
 | 6 — Browser OAuth enrollment + CLI credentials | 🔄 In progress | Browser enrollment, consent, managed credentials, and revocation are implemented across the service, dashboard, and agent; live cross-component acceptance remains. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
-| 7 — Remote agent updates and safe recovery | 🔄 In progress | 7.a implementation is under review across agent, service, and dashboard PRs; native Linux/macOS/Windows CI has passed for the agent. Runtime acceptance remains. 7.b is not started. |
+| 7 — Remote agent updates and safe recovery | 🔄 In progress | Core 7.a update flow is merged in agent #160, service #57, and dashboard #53. Runtime telemetry follow-ups #161, #58, and #54 are open for manual merge. Installed-agent acceptance remains; 7.b is not started. |
 | 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
 | 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
@@ -29,8 +29,8 @@ and planned phases as 0. With 6 complete, 2 in progress and 2 planned,
 
 ## Current status
 
-- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 is implemented and in progress pending live end-to-end acceptance. Phase 7.a implementation is in progress; 7.b and Phases 8–9 are planned.
-- **Next milestone** — Complete [Phase 7.a implementation and native acceptance](#phase-7a--dashboard-driven-remote-agent-updates), while Phase 6 live acceptance remains outstanding.
+- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 is implemented and in progress pending live end-to-end acceptance. The core Phase 7.a update flow is merged; runtime telemetry follow-ups await manual merge, and installed-agent acceptance remains. Phase 7.b and Phases 8–9 are planned.
+- **Next milestone** — Complete [Phase 7.a runtime telemetry and installed-agent acceptance](#phase-7a-implementation--2026-12-06), while Phase 6 live acceptance remains outstanding.
 - **After Phase 6** — [Phase 7.a](#phase-7a--dashboard-driven-remote-agent-updates) covers dashboard-triggered updates, and [Phase 7.b](#phase-7b--remote-safe-agent-self-update) covers independent maintenance access during restart and recovery; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Node metadata, editable WireGuard settings, and underlay refresh — 2026-12-04
@@ -363,31 +363,37 @@ machines while those jobs stop, replace, restart or recover the main agent.
 
 ### Phase 7.a implementation — 2026-12-06
 
-Implementation is underway in the three code repositories, with independent
-worktrees and review gates:
+The core dashboard-driven update flow is merged:
 
-- Agent: [PR #160](https://github.com/peerimeter/peerimeter-agent/pull/160),
-  commits `d5720bad` and review fix `42ebd94`. Cross-compilation and native
-  Linux, macOS and Windows test/package jobs passed. The Windows update helper
-  uses the machine's locale for scheduled-task dates. Review and merge gates
-  remain open.
-- Service: [PR #57](https://github.com/peerimeter/peerimeter-service/pull/57),
-  commits `9aa7737`, `944ddb5`, and `1deaec8`. Unit tests and vet passed
-  locally. PostgreSQL CI exposed a GORM column mapping mismatch; the explicit
-  `artifact_sha256` mapping is pushed and its CI rerun is pending. Local
-  PostgreSQL integration tests were skipped because no test database URL was
-  configured.
-- Dashboard: [PR #53](https://github.com/peerimeter/peerimeter-dashboard/pull/53),
-  commits `d0053b5`, `72c79c3`, and `4e1fc5f`. Unit tests (69), lint, build and
-  dependency audit passed locally. The E2E API mock now covers release catalog
-  and job-list requests. Local Playwright E2E could not start because the
-  Chromium binary is unavailable on this Termux host; hosted E2E CI is pending.
+- Agent [PR #160](https://github.com/peerimeter/peerimeter-agent/pull/160)
+  merged from head `9a0ba818`. Full Go tests, vet, and Linux/macOS/Windows
+  cross-builds passed locally. Hosted Linux, macOS, Windows, and cross-compile
+  jobs passed.
+- Service [PR #57](https://github.com/peerimeter/peerimeter-service/pull/57)
+  merged from head `85e84a48`. `make test`, `make build`, and hosted `verify`
+  passed. The local PostgreSQL integration suite was skipped because no test
+  database URL was configured.
+- Dashboard [PR #53](https://github.com/peerimeter/peerimeter-dashboard/pull/53)
+  merged from head `18c2a5d0`. All 73 tests, lint, build, dependency audit, and
+  hosted CI passed. Local Playwright E2E could not start because Chromium is
+  unavailable on this Termux host.
 
-Antigravity review found no actionable issues after fixes in the agent,
-service, and dashboard changes. CodeRabbit hosted reviews and remaining
-required checks are still pending. The 7.a runtime acceptance matrix has not
-been run on real Linux, macOS, and Windows installations, so Phase 7 remains
-in progress. Phase 7.b has not started.
+Follow-up runtime telemetry PRs are open for the owner's manual merge:
+[agent #161](https://github.com/peerimeter/peerimeter-agent/pull/161),
+[service #58](https://github.com/peerimeter/peerimeter-service/pull/58), and
+[dashboard #54](https://github.com/peerimeter/peerimeter-dashboard/pull/54).
+They report and display the selected WireGuard engine/backend, STUN socket,
+join authentication type, and optional Termux app version. Auto-merge is off
+for all three. The agent's hosted native CI is passing; its CodeRabbit check is
+pending. Service hosted verification is passing and CodeRabbit is pending.
+Dashboard hosted checks and CodeRabbit passed. Local agent tests were not run
+for the telemetry follow-up at the owner's request; GitHub CI runs them. Local
+service tests/build and dashboard tests (73), lint, build and audit passed.
+CodeRabbit reviewed the service change without findings; independent
+Antigravity review found no actionable dashboard or agent findings.
+
+Installed-agent runtime acceptance remains outstanding on Linux, macOS, and
+Windows, so Phase 7.a remains in progress. Phase 7.b has not started.
 
 ### Phase 7.a — Dashboard-driven remote agent updates
 
