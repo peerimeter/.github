@@ -17,9 +17,11 @@ Use the local Antigravity CLI as an independent reviewer. Review the requested c
 
 ## Running `agy`
 
-At the start of each `agy` invocation, check the CLI startup banner for a
-signed-in account. If it reports an authentication error or shows no signed-in
-identity, stop and ask the user to sign in before continuing the review. Do not
+Before sending a review request, check the CLI startup banner for a signed-in
+account. In interactive mode, inspect the banner shown by that invocation. If
+the review will run headlessly, perform the PTY login preflight described in
+the Headless fallback section first. If the banner reports an authentication
+error or shows no signed-in identity, stop and ask the user to sign in. Do not
 assume a prior login is still active.
 
 Run `agy` from the target repository so its file tools can read the codebase. Prefer a low-cost Gemini model and low reasoning effort unless the user asks otherwise. Do not paste a large diff into a shell argument: have `agy` retrieve it with `git diff`, then inspect the changed files for context. Include the exact selected diff command and base/head refs in the initial prompt because a new `agy` session cannot infer them from the caller's context.
@@ -47,7 +49,25 @@ Use that override only if the CLI's command runner reproduces the sandbox failur
 
 ### Headless fallback
 
-If there is no controlling TTY, pipe the selected diff into `agy` as a streamed user prompt. This avoids creating a temporary file or passing a large diff as a shell argument. Use `jq` to JSON-encode the prompt safely, and ask `agy` to inspect changed files and relevant context with file tools only; do not ask it to run terminal commands. Keep the same model, effort, and session-only settings, and report that `agy` did not run Git itself. Do not relax tool permissions to bypass the missing TTY. If file access or review still requires an unavailable terminal prompt, report that the fallback could not run.
+If the review itself must run headlessly, first verify authentication in a
+separate PTY preflight because streamed output does not expose the startup
+banner. From the target repository, launch `agy --prompt-interactive` with a
+minimal prompt that asks it not to inspect files or use tools, and allocate a
+PTY (`tty: true`). Read the startup banner before sending any review request.
+If the target folder trust prompt appears, approve it only for an authorized
+workspace folder. Once the banner shows the signed-in identity, interrupt the
+preflight and continue with the headless review. If a PTY is unavailable, the
+banner omits the identity, or authentication fails, report that clearly and do
+not run the review.
+
+After the preflight, pipe the selected diff into `agy` as a streamed user
+prompt. This avoids creating a temporary file or passing a large diff as a
+shell argument. Use `jq` to JSON-encode the prompt safely, and ask `agy` to
+inspect changed files and relevant context with file tools only; do not ask it
+to run terminal commands. Keep the same model, effort, and session-only
+settings, and report that `agy` did not run Git itself. Do not relax tool
+permissions to bypass the missing TTY. If file access or review still requires
+an unavailable terminal prompt, report that the fallback could not run.
 
 Example for tracked local changes, run from the target repository (requires `jq`):
 
