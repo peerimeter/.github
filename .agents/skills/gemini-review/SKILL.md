@@ -35,15 +35,11 @@ approve only the specific read-only review commands requested for the task. If
 the target folder is outside the configured workspace, ask the user before
 trusting it.
 
-Use `--prompt-interactive` only when the process has a controlling terminal. In Codex, request an allocated PTY (`tty: true`) and start from the authorized workspace directory. In headless environments it can fail with `bubbletea: error opening TTY: ... open /dev/tty: no such device or address`; do not retry that mode.
+Use interactive mode only when the process has a controlling terminal. In Codex, request an allocated PTY (`tty: true`) and start from the authorized workspace directory. Start `agy` without a review prompt, inspect the startup banner, and submit the review prompt in that same session only after confirming the signed-in identity. In headless environments interactive mode can fail with `bubbletea: error opening TTY: ... open /dev/tty: no such device or address`; do not retry that mode.
 
 On this workspace, `agentMode: "auto"` with its terminal sandbox caused `agy`'s `git diff` command to fail with `fork/exec .../agy: operation not permitted`. The tested workaround is a **session-only** settings override that restores the default execution mode and disables the terminal sandbox for that invocation. Keep `toolPermission` at `request-review` and approve only the requested read-only `git diff` command interactively. Do not add `command(git diff)` to `permissions.allow`: command-prefix grants can also approve redirects that write files.
 
-```bash
-agy --settings '{"agentMode":"","enableTerminalSandbox":false,"toolPermission":"request-review"}' \
-  --model gemini-4-hydrogen-low --effort low --prompt-interactive \
-  'Review the tracked local changes in this repository using exactly `git diff --no-ext-diff --no-textconv HEAD --`. Read the changed files and relevant source context, including imports, definitions, callers, and tests. Do not edit files. Report actionable findings with severity and file/line references, or state that you found none.'
-```
+For example, start the interactive session with `agy --settings '{"agentMode":"","enableTerminalSandbox":false,"toolPermission":"request-review"}' --model gemini-4-hydrogen-low --effort low`. After confirming the account in its startup banner, submit the review prompt in the open session. Do not include the review prompt in the startup command.
 
 Use that override only if the CLI's command runner reproduces the sandbox failure. For a PR or commit-range review, replace the example command and prompt scope with the selected base/head expression. Do not change persistent Antigravity settings or use `--dangerously-skip-permissions` for a review. Approve only the requested read-only Git command when prompted. If command execution remains blocked, retrieve the diff outside `agy` and pass it to the CLI; report that the CLI could not run Git itself.
 
