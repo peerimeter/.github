@@ -445,8 +445,10 @@ CI. The other unchecked criteria remain acceptance work; see the
 6. **Phase 5:** browser dashboard and GitHub SSO.
 7. **Phase 6:** browser OAuth enrollment, multi-network consent, and dedicated
    manageable CLI/device credentials (A14).
-8. **Phase 7:** maintenance WireGuard access during agent self-update.
-9. **Phase 8:** MQTT notifications and sync recovery.
+8. **Phase 7.a:** dashboard-driven, version-pinned remote agent updates.
+9. **Phase 7.b:** independent maintenance WireGuard access during agent
+   self-update and recovery.
+10. **Phase 8:** MQTT notifications and sync recovery.
 
 [Additional TODOs](progress.md#additional-todos) include gateway support, cross-platform resilience, packaging and hardening.
 
