@@ -718,7 +718,7 @@ Build a reproducible `make test`, `make test-integration`, `make test-network` w
 
 **Done when:** the operator can explicitly update the installed agent, unsafe or mismatched packages are refused, failed readiness restores the previous installation, and native platform CI verifies the update and recovery paths. See [progress.md](progress.md) and agent PRs [#37](https://github.com/peerimeter/peerimeter-agent/pull/37), [#38](https://github.com/peerimeter/peerimeter-agent/pull/38), and [#39](https://github.com/peerimeter/peerimeter-agent/pull/39).
 
-[Phase 7](progress.md#phase-7--remote-safe-agent-self-update) covers maintenance SSH during updates.
+[Phase 7](progress.md#phase-7--dashboard-driven-remote-agent-updates) covers dashboard-triggered updates and independent maintenance SSH during restart/recovery.
 
 ### Phase 3 — `peerimeter-service` repository, control plane, enrollment bundle and config sync
 
@@ -775,9 +775,11 @@ Implement the browser authorization, multi-network consent, and dedicated
 revocable CLI/device credential flow described in
 [additional-plan.md A14](additional-plan.md#a14-phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 
-### Phase 7 — Remote-safe agent self-update
+### Phase 7 — Dashboard-driven remote agent updates
 
-The [Phase 7 specification](progress.md#phase-7--remote-safe-agent-self-update) defines the maintenance tunnel lifecycle, platform support and SSH acceptance checks.
+Let network owners/admins select one or more managed peers in the dashboard and request an agent update to an exact stable release. Show each peer's installed version and whether an update is available; offer the ten most recent stable releases with `latest` selected by default. Queue authenticated, version-pinned jobs for agents to poll, with per-peer progress, audit, expiry, retry and partial bulk results. Preserve transactional verification/rollback and independent maintenance access during restart; support Linux, macOS and Windows, while explicitly marking Android unsupported until verified.
+
+The [Phase 7 specification](progress.md#phase-7--dashboard-driven-remote-agent-updates) defines the release catalog, dashboard flow, job lifecycle, security and acceptance checks.
 
 ### Phase 8 — MQTT notifications and sync recovery
 
