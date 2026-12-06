@@ -17,6 +17,11 @@ Use the local Antigravity CLI as an independent reviewer. Review the requested c
 
 ## Running `agy`
 
+At the start of each `agy` invocation, check the CLI startup banner for a
+signed-in account. If it reports an authentication error or shows no signed-in
+identity, stop and ask the user to sign in before continuing the review. Do not
+assume a prior login is still active.
+
 Run `agy` from the target repository so its file tools can read the codebase. Prefer a low-cost Gemini model and low reasoning effort unless the user asks otherwise. Do not paste a large diff into a shell argument: have `agy` retrieve it with `git diff`, then inspect the changed files for context. Include the exact selected diff command and base/head refs in the initial prompt because a new `agy` session cannot infer them from the caller's context.
 
 On startup, `agy` may ask whether to trust the current folder even when the user
