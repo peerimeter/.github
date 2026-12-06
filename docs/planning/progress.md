@@ -19,7 +19,7 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
 | 6 — Browser OAuth enrollment + CLI credentials | 🔄 In progress | Browser enrollment, consent, managed credentials, and revocation are implemented across the service, dashboard, and agent; live cross-component acceptance remains. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
-| 7 — Remote-safe agent self-update | ⬜ Not started | [Independent maintenance WireGuard access during update and rollback](#phase-7--remote-safe-agent-self-update). |
+| 7 — Dashboard-driven remote agent updates | ⬜ Not started | [Dashboard release selection, authenticated update jobs, bulk status and recovery](#phase-7--dashboard-driven-remote-agent-updates). |
 | 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
 | 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
@@ -31,7 +31,7 @@ and planned phases as 0. With 6 complete, 1 in progress and 3 planned,
 
 - **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 is implemented and in progress pending live end-to-end acceptance; Phases 7–9 are planned.
 - **Next milestone** — Complete [Phase 6 live end-to-end acceptance](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
-- **After Phase 6** — [Phase 7](#phase-7--remote-safe-agent-self-update) covers maintenance access during agent updates; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
+- **After Phase 6** — [Phase 7](#phase-7--dashboard-driven-remote-agent-updates) covers dashboard-triggered agent updates; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Node metadata, editable WireGuard settings, and underlay refresh — 2026-12-04
 
@@ -355,43 +355,112 @@ and cached offline behavior. This acceptance run has not yet been performed.
 The detailed requirements and acceptance checklist remain in
 [additional-plan.md A14](additional-plan.md#a14-phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 
-## Phase 7 — Remote-safe agent self-update
+## Phase 7 — Dashboard-driven remote agent updates
 
-Keep a separate SSH path available while `self-update` restarts the main agent.
+Add administrator-controlled remote agent updates to the dashboard. The
+service queues a version-pinned update for selected managed peers, and each
+agent retrieves and executes that job through its existing authenticated
+control-plane connection. The dashboard shows installed versions and update
+availability in the peer list, supports per-peer and bulk operations, and
+shows each job's progress and final result.
 
-- Preconfigure a maintenance WireGuard tunnel with its own keys and
-  non-overlapping addresses, narrow routes and firewall access for authorized
-  SSH administrators. Keep its configuration independent of the main agent,
-  its updater and the Peerimeter API. A reachable UDP endpoint on the underlay
-  is required. Keepalive can maintain a NAT mapping once a direct path exists.
-- Start the maintenance tunnel before stopping the main agent. Require a fresh
-  authenticated SSH connection from the administrator's side before proceeding.
-  The original SSH session may drop, so the maintenance session uses the
-  maintenance tunnel IP.
-- Run the update under an OS-managed service independent of the initiating
-  SSH session. Once the new agent is locally ready, verify a fresh SSH login
-  over the main network from the administrator's side before removing the
-  maintenance tunnel. If the update or reachability check fails, retain
-  maintenance access through rollback and until main-network SSH is restored
-  or the operator explicitly stops the maintenance tunnel. Persist a pending
-  update across interruption so recovery can resume and maintenance access
-  can be restored after an unexpected reboot.
-- Start with a Linux pilot using a separate kernel WireGuard interface managed
-  by the OS. Validate a separate `wireguard-go`/`utun` service under `launchd`
-  on macOS and an independent WireGuard tunnel service on Windows.
-  [WireGuard Quick Start](https://www.wireguard.com/quickstart/) ·
-  [WireGuard on macOS](https://www.wireguard.com/install/) ·
-  [WireGuard tunnel services for Windows](https://git.zx2c4.com/wireguard-windows/about/docs/enterprise.md)
-- Android/Nix-on-Droid's `VpnService` allows one active VPN per user or
-  profile. Use independently verified LAN SSH or console access for updates
-  there. For desktop hosts with no reachable maintenance endpoint, use an
-  independent console. [Android VPN documentation](https://developer.android.com/develop/connectivity/vpn)
-- Acceptance on each supported desktop OS: SSH over maintenance stays usable
-  when the main service stops, the updater survives loss of its initiating
-  session, maintenance survives a forced update or rollback failure, and a
-  successful end-to-end update cleans up the maintenance tunnel only after a
-  fresh main-network SSH login. Verify that a failed maintenance preflight
-  leaves the main service running.
+### Release selection and dashboard behavior
+
+- The dashboard loads the ten most recent published stable agent releases
+  from a service-owned, validated release catalog. Include `latest` as the
+  default selection and resolve it to one immutable release tag when the job
+  is created. Show the concrete tag and release date for every option; exclude
+  drafts and prereleases unless a later explicit requirement changes that.
+- Compare each peer's reported `agent_cli_version` with the selected release
+  using semantic-version ordering. Show an update-available indicator when a
+  newer release exists, the current version when up to date, and an unknown
+  state when the version is absent or invalid. Allow a specific peer update,
+  selection of multiple peers, and bulk update of eligible peers. Require an
+  explicit confirmation that summarizes the target version and peer count.
+- Display per-peer states (queued, waiting for agent, downloading, verifying,
+  installing, restarting, succeeded, failed, or expired), timestamps and a
+  concise safe error. Bulk operations are collections of independent jobs:
+  partial success must be visible, retries target only failed/expired peers,
+  and an update in progress must not be queued twice for the same peer. Do not
+  block unrelated dashboard use while jobs run.
+- The service authorizes release listing and update creation only for network
+  owners/admins, validates network membership and node IDs, audits who
+  requested which version for which nodes, and exposes versioned job/status
+  responses. It must not accept shell text, arbitrary URLs, or unvalidated
+  versions as update instructions. Cache the release catalog server-side with
+  a bounded refresh interval and a clear stale/unavailable state; the browser
+  must not need a GitHub token or call GitHub directly.
+
+### Agent execution and recovery
+
+- Agents poll for work over the authenticated managed-agent API; do not add
+  inbound listeners or execute a command supplied by the browser. Bind each
+  job to the authenticated node and network, use an opaque job ID and
+  idempotent state transitions, and expire unclaimed jobs. Revoked credentials
+  and removed nodes cannot claim or continue jobs. Offline agents remain
+  pending until the documented expiry and report that state to the dashboard.
+- Extend the existing self-update flow to accept an explicit stable release
+  tag while preserving `latest` as the interactive CLI default. Download the
+  matching platform artifact, verify its SHA-256 manifest and installed-file
+  inventory, and use the existing transactional replacement and rollback
+  paths. The selected tag is immutable for that job; never silently upgrade
+  to a newer tag during execution. At job creation, pin the selected
+  platform artifact's SHA-256 digest from the validated release catalog and
+  persist it with the job. The agent must require both the release checksum
+  manifest and the downloaded artifact to match those pinned values; if a tag,
+  asset, or manifest changes after the job is queued, fail safely instead of
+  installing different bytes under the same version. Preserve credentials,
+  configuration, WireGuard state and service settings.
+- Run update work independently of the initiating HTTP request, dashboard tab,
+  and agent polling connection. Persist enough job/update state to recover
+  after process or host restart. Report terminal success only after the new
+  binary starts and reports its expected version; report rollback or recovery
+  distinctly. Apply bounded retries and concurrency limits for bulk jobs, and
+  prevent a second updater from owning the same installation.
+- Keep the main WireGuard tunnel and routes intact through update and restart
+  where the platform allows. Preserve an independent SSH maintenance path for
+  machines administered over the mesh: use its own keys, non-overlapping
+  addresses, narrow routes and firewall access, independent of the agent,
+  updater and API. Verify a fresh authenticated SSH connection over that path
+  before stopping the main service. Keep it through rollback or failed
+  reachability recovery, and verify a fresh main-network SSH login before
+  removing it. Persist pending recovery across reboot. Machines without a
+  reachable maintenance endpoint require an independent console or verified
+  out-of-band path.
+- Support Linux, macOS and Windows using OS-managed service lifecycles and the
+  platform's existing installer/update support. Android/Nix-on-Droid remains
+  unsupported until its single-VPN ownership and independent recovery path are
+  verified; show it as unsupported rather than queueing an update. Start with
+  a Linux pilot using a separate kernel WireGuard maintenance interface;
+  validate `wireguard-go`/`utun` under `launchd` on macOS and an independent
+  WireGuard tunnel service on Windows. See the [WireGuard Quick Start](https://www.wireguard.com/quickstart/), [WireGuard on macOS](https://www.wireguard.com/install/), [WireGuard tunnel services for Windows](https://git.zx2c4.com/wireguard-windows/about/docs/enterprise.md), and [Android VPN documentation](https://developer.android.com/develop/connectivity/vpn).
+- Implement the release catalog, authenticated job API, persistent queue/worker
+  and audit/status model across the service and dashboard contracts. Keep the
+  service independently usable if GitHub's release API is unavailable.
+
+### Acceptance criteria
+
+- On Linux, macOS and Windows, test a dashboard-triggered update to an exact
+  chosen release, the `latest` default, an already-current peer, an offline
+  peer, revoked credentials, a missing/unsupported artifact, corrupted
+  checksum, interrupted download, process restart, update rollback and bulk
+  partial failure. Confirm each status and safe error appears against the
+  correct peer, and successful jobs report the exact requested version.
+- Verify authorization rejects non-admin requests and cross-network/node job
+  targets; malformed tags, arbitrary URLs, shell input and duplicate active
+  jobs are rejected. Verify audit records, job expiry, retry/idempotency and
+  bounded bulk concurrency.
+- Verify the peer table reports current/latest availability correctly, the
+  release picker contains the last ten stable releases with `latest` selected
+  initially, and per-peer/bulk confirmation and partial outcomes are usable
+  without refreshing or reopening the dashboard.
+- On every supported desktop OS, SSH over the maintenance path stays usable
+  when the main service stops; the updater survives loss of its initiating
+  session; maintenance survives forced update or rollback failure; and a
+  successful update removes maintenance access only after a fresh main-network
+  SSH login. A failed maintenance preflight leaves the main service running.
+  Record Android and machines without an independent path as unsupported for
+  remote update, not as passing cases.
 
 ## Phase 8 — MQTT notifications and sync recovery
 
