@@ -389,6 +389,11 @@ operations, and shows each job's progress and final result.
   for the requested job. Allow a specific peer update, selection of multiple
   peers, and bulk update of eligible peers. Require an explicit confirmation
   that summarizes the target version and peer count.
+- In the peer details modal, show reported OS/architecture, optional Termux
+  app version (`TERMUX_APP__VERSION_NAME` when available), and effective
+  runtime settings, including WireGuard engine, backend and STUN socket, along
+  with other safe operational metadata. Accept only validated, non-secret
+  registration fields; never expose private keys, credentials or raw config.
 - Display per-peer states (queued, waiting for agent, downloading, verifying,
   installing, restarting, succeeded, failed, or expired), timestamps and a
   concise safe error. Bulk operations are collections of independent jobs:
@@ -454,7 +459,10 @@ operations, and shows each job's progress and final result.
 - Verify the peer table reports current/latest availability correctly, the
   release picker contains the last ten stable releases with `latest` selected
   initially, and per-peer/bulk confirmation and partial outcomes are usable
-  without refreshing or reopening the dashboard.
+  without refreshing or reopening the dashboard. Verify the peer details modal
+  shows the agent's reported engine, backend, architecture, STUN socket and
+  optional Termux app version, while missing values remain unknown and no
+  secret fields are returned.
 ### Phase 7.b — Remote-safe agent self-update
 
 Keep a separate SSH path available while a remote update restarts the main
