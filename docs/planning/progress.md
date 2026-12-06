@@ -368,11 +368,17 @@ service queues a version-pinned update for selected managed peers, and each
 agent retrieves and executes that job through its existing authenticated
 control-plane connection. Eligibility is limited to agents joined in managed
 mode using an `api_url` plus enrollment-token join bundle and holding a valid
-managed CLI/device credential.
-Static JSON/offline agents have no control-plane connection and must never be
-shown as update targets or receive jobs. The dashboard shows installed
-versions and update availability in the peer list, supports per-peer and bulk
-operations, and shows each job's progress and final result.
+managed authentication: either a registered enrollment-token peer with
+node-bound proof or a CLI/device credential that remains active. Static
+JSON/offline agents have no control-plane connection and must never be shown as
+update targets or receive jobs. The dashboard shows installed versions and
+update availability in the peer list, supports per-peer and bulk operations,
+and shows each job's progress and final result.
+
+Enrollment-token joins retain the current token model's revocation limit: node
+removal invalidates that registration and its queued jobs, but possession of a
+still-valid enrollment token may permit a new registration. CLI/device
+credentials remain individually revocable.
 
 ### Release selection and dashboard behavior
 
@@ -391,9 +397,10 @@ operations, and shows each job's progress and final result.
   that summarizes the target version and peer count.
 - In the peer details modal, show reported OS/architecture, optional Termux
   app version (`TERMUX_APP__VERSION_NAME` when available), and effective
-  runtime settings, including WireGuard engine, backend and STUN socket, along
-  with other safe operational metadata. Accept only validated, non-secret
-  registration fields; never expose private keys, credentials or raw config.
+  runtime settings, including WireGuard engine, backend and STUN socket, plus
+  join authentication type (`enrollment_token` or `cli_credential`). Show
+  categories only. Accept only validated, non-secret registration fields;
+  never expose private keys, credential values or raw config.
 - Display per-peer states (queued, waiting for agent, downloading, verifying,
   installing, restarting, succeeded, failed, or expired), timestamps and a
   concise safe error. Bulk operations are collections of independent jobs:
@@ -453,16 +460,18 @@ operations, and shows each job's progress and final result.
 - Verify authorization rejects non-admin requests and cross-network/node job
   targets; malformed tags, arbitrary URLs, shell input and duplicate active
   jobs are rejected. Verify static JSON/offline agents cannot be selected or
-  queued, while managed API-joined agents with revoked credentials cannot
-  claim or continue jobs. Verify audit records, job expiry, retry/idempotency
-  and bounded bulk concurrency.
+  queued, while managed API-joined agents with revoked CLI credentials cannot
+  claim or continue jobs, and a valid enrollment-token peer can claim only
+  with its registered node proof. Removed nodes cannot claim or continue jobs.
+  Verify audit records, job expiry, retry/idempotency and bounded bulk
+  concurrency.
 - Verify the peer table reports current/latest availability correctly, the
   release picker contains the last ten stable releases with `latest` selected
   initially, and per-peer/bulk confirmation and partial outcomes are usable
   without refreshing or reopening the dashboard. Verify the peer details modal
   shows the agent's reported engine, backend, architecture, STUN socket and
-  optional Termux app version, while missing values remain unknown and no
-  secret fields are returned.
+  optional Termux app version and join authentication type, while missing
+  values remain unknown and no credential values or secrets are returned.
 ### Phase 7.b — Remote-safe agent self-update
 
 Keep a separate SSH path available while a remote update restarts the main

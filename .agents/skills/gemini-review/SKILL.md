@@ -19,6 +19,15 @@ Use the local Antigravity CLI as an independent reviewer. Review the requested c
 
 Run `agy` from the target repository so its file tools can read the codebase. Prefer a low-cost Gemini model and low reasoning effort unless the user asks otherwise. Do not paste a large diff into a shell argument: have `agy` retrieve it with `git diff`, then inspect the changed files for context. Include the exact selected diff command and base/head refs in the initial prompt because a new `agy` session cannot infer them from the caller's context.
 
+On startup, `agy` may ask whether to trust the current folder even when the user
+is already signed in. If the target repository is inside the user's configured
+workspace and the user authorized the review, you may approve **Yes, I trust
+this folder** without asking again. This grants access to that workspace folder
+only; it does not authorize edits or broaden command approvals. Continue to
+approve only the specific read-only review commands requested for the task. If
+the target folder is outside the configured workspace, ask the user before
+trusting it.
+
 Use `--prompt-interactive` only when the process has a controlling terminal. In Codex, request an allocated PTY (`tty: true`) and start from the authorized workspace directory. In headless environments it can fail with `bubbletea: error opening TTY: ... open /dev/tty: no such device or address`; do not retry that mode.
 
 On this workspace, `agentMode: "auto"` with its terminal sandbox caused `agy`'s `git diff` command to fail with `fork/exec .../agy: operation not permitted`. The tested workaround is a **session-only** settings override that restores the default execution mode and disables the terminal sandbox for that invocation. Keep `toolPermission` at `request-review` and approve only the requested read-only `git diff` command interactively. Do not add `command(git diff)` to `permissions.allow`: command-prefix grants can also approve redirects that write files.
