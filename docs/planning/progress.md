@@ -371,12 +371,14 @@ shows each job's progress and final result.
   default selection and resolve it to one immutable release tag when the job
   is created. Show the concrete tag and release date for every option; exclude
   drafts and prereleases unless a later explicit requirement changes that.
-- Compare each peer's reported `agent_cli_version` with the selected release
-  using semantic-version ordering. Show an update-available indicator when a
-  newer release exists, the current version when up to date, and an unknown
-  state when the version is absent or invalid. Allow a specific peer update,
-  selection of multiple peers, and bulk update of eligible peers. Require an
-  explicit confirmation that summarizes the target version and peer count.
+- Compare each peer's reported `agent_cli_version` with the latest stable
+  release using semantic-version ordering for the peer-list update-available
+  indicator, regardless of the release selected in the update picker. Show
+  the current version when up to date and an unknown state when the version is
+  absent or invalid. The picker selection determines only the target release
+  for the requested job. Allow a specific peer update, selection of multiple
+  peers, and bulk update of eligible peers. Require an explicit confirmation
+  that summarizes the target version and peer count.
 - Display per-peer states (queued, waiting for agent, downloading, verifying,
   installing, restarting, succeeded, failed, or expired), timestamps and a
   concise safe error. Bulk operations are collections of independent jobs:
