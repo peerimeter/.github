@@ -19,18 +19,18 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
 | 6 — Browser OAuth enrollment + CLI credentials | 🔄 In progress | Browser enrollment, consent, managed credentials, and revocation are implemented across the service, dashboard, and agent; live cross-component acceptance remains. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
-| 7 — Remote agent updates and safe recovery | ⬜ Not started | [7.a Dashboard-driven updates](#phase-7a--dashboard-driven-remote-agent-updates) and [7.b remote-safe self-update](#phase-7b--remote-safe-agent-self-update). |
+| 7 — Remote agent updates and safe recovery | 🔄 In progress | 7.a implementation is under review across agent, service, and dashboard PRs; native Linux/macOS/Windows CI has passed for the agent. Runtime acceptance remains. 7.b is not started. |
 | 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
 | 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
 **Homepage estimate:** Completed phases count as 1, in-progress phases as 0.5,
-and planned phases as 0. With 6 complete, 1 in progress and 3 planned,
-`(6 + 0.5 × 1) ÷ 10 = 65%` (rounded). Additional TODOs are excluded.
+and planned phases as 0. With 6 complete, 2 in progress and 2 planned,
+`(6 + 0.5 × 2) ÷ 10 = 70%` (rounded). Additional TODOs are excluded.
 
 ## Current status
 
-- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 is implemented and in progress pending live end-to-end acceptance; Phases 7–9 are planned.
-- **Next milestone** — Complete [Phase 6 live end-to-end acceptance](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
+- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 is implemented and in progress pending live end-to-end acceptance. Phase 7.a implementation is in progress; 7.b and Phases 8–9 are planned.
+- **Next milestone** — Complete [Phase 7.a implementation and native acceptance](#phase-7a--dashboard-driven-remote-agent-updates), while Phase 6 live acceptance remains outstanding.
 - **After Phase 6** — [Phase 7.a](#phase-7a--dashboard-driven-remote-agent-updates) covers dashboard-triggered updates, and [Phase 7.b](#phase-7b--remote-safe-agent-self-update) covers independent maintenance access during restart and recovery; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Node metadata, editable WireGuard settings, and underlay refresh — 2026-12-04
@@ -360,6 +360,34 @@ The detailed requirements and acceptance checklist remain in
 Phase 7 has two ordered parts. **7.a** adds dashboard-controlled, version-pinned
 remote update jobs. **7.b** ensures an operator retains independent access to
 machines while those jobs stop, replace, restart or recover the main agent.
+
+### Phase 7.a implementation — 2026-12-06
+
+Implementation is underway in the three code repositories, with independent
+worktrees and review gates:
+
+- Agent: [PR #160](https://github.com/peerimeter/peerimeter-agent/pull/160),
+  commits `d5720bad` and review fix `42ebd94`. Cross-compilation and native
+  Linux, macOS and Windows test/package jobs passed. The Windows update helper
+  uses the machine's locale for scheduled-task dates. Review and merge gates
+  remain open.
+- Service: [PR #57](https://github.com/peerimeter/peerimeter-service/pull/57),
+  commits `9aa7737`, `944ddb5`, and `1deaec8`. Unit tests and vet passed
+  locally. PostgreSQL CI exposed a GORM column mapping mismatch; the explicit
+  `artifact_sha256` mapping is pushed and its CI rerun is pending. Local
+  PostgreSQL integration tests were skipped because no test database URL was
+  configured.
+- Dashboard: [PR #53](https://github.com/peerimeter/peerimeter-dashboard/pull/53),
+  commits `d0053b5`, `72c79c3`, and `4e1fc5f`. Unit tests (69), lint, build and
+  dependency audit passed locally. The E2E API mock now covers release catalog
+  and job-list requests. Local Playwright E2E could not start because the
+  Chromium binary is unavailable on this Termux host; hosted E2E CI is pending.
+
+Antigravity review found no actionable issues after fixes in the agent,
+service, and dashboard changes. CodeRabbit hosted reviews and remaining
+required checks are still pending. The 7.a runtime acceptance matrix has not
+been run on real Linux, macOS, and Windows installations, so Phase 7 remains
+in progress. Phase 7.b has not started.
 
 ### Phase 7.a — Dashboard-driven remote agent updates
 
