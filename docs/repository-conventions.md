@@ -13,6 +13,23 @@ in a repository.
 - Create the worktree's feature branch from the latest `origin/main`. Keep one
   task or pull request in each worktree; do not carry unrelated working-tree
   changes into its branch.
+- After creating a task worktree, reuse local-only environment and dependency
+  data from the primary checkout by symlinking it into the worktree when the
+  source exists and the destination does not. At minimum, check `.env`,
+  `.devbox`, and `node_modules`; also check repository-documented ignored
+  dependency/cache directories when they are compatible with the same OS and
+  toolchain. Before linking dependencies, confirm the installed versions match
+  the worktree's lockfile and the installation is usable; otherwise install
+  them independently in the worktree. Treat these links as read-only: before
+  changing `.env` or running an installer/updater that writes to a linked
+  dependency or cache directory, replace only the worktree symlink with an
+  independent path and follow that repository's setup instructions (for
+  example, run `make env` for the service or `npm ci` for the dashboard). Never
+  write through a link, replace an existing non-symlink path, copy secret files,
+  or stage these symlinks. If a target is missing, follow that repository's
+  setup instructions. Report path conflicts or when the platform cannot create
+  symlinks. Removing the task worktree should remove only its symlinks; their
+  primary-checkout targets must remain untouched.
 - After a pull request merges, update the local base checkout as needed, then
   remove only the worktree and branch created for that task. Preserve every
   unrelated worktree and its changes.

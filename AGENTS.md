@@ -68,5 +68,13 @@ reused, and do not overwrite it.
   fast-forward `main` before branching and after merge. Before feature work,
   update local `main` from `origin/main` and branch from it. After a PR merges,
   fast-forward local `main` and leave the repository checked out there.
+- When creating a task worktree, symlink existing local-only `.env`, `.devbox`,
+  and `node_modules` paths from the primary checkout, plus any compatible,
+  repository-documented dependency/cache directories. Treat the symlinks as
+  read-only: before changing `.env` or installing/updating linked dependencies,
+  replace only the worktree symlink with an independent path. Link dependencies
+  only when their installed versions match the worktree lockfile. Never
+  overwrite an existing worktree path or stage these symlinks; see
+  [repository conventions](docs/repository-conventions.md) for the full rule.
 - For site or documentation changes, inspect the rendered content and check that links, status claims, and references to the other repository are accurate. Record the actual checks performed.
 - Whenever `docs/planning/progress.md` changes, update the project progress UI in `docs/index.html` in the same change. Derive its percentage from the phase checklist using equal phase weights: completed = 1, in progress = 0.5, not started = 0; divide by the total number of phases and round to the nearest whole percent. Keep the formula and phase counts visible or linked from the UI so the estimate can be understood.
