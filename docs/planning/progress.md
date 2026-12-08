@@ -18,19 +18,19 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 3 — Server + join bundles + sync | ✅ Complete | Core managed enrollment, concurrent network lifecycle, sync, persistence and peer DNS delivered. See the [scope review](#phase-35-scope-review--2026-12-03) and [follow-up](#additional-todos). |
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
-| 6 — Browser OAuth enrollment + CLI credentials | 🔄 In progress | Browser enrollment, consent, managed credentials, and revocation are implemented across the service, dashboard, and agent; live cross-component acceptance remains. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
-| 7 — Remote agent updates and safe recovery | 🔄 In progress | Core 7.a update flow is merged in agent #160, service #57, and dashboard #53. Runtime telemetry follow-ups #161, #58, and #54 are open for manual merge. Installed-agent acceptance remains; 7.b is not started. |
+| 6 — Browser OAuth enrollment + CLI credentials | ✅ Complete | Service #54, dashboard #44–45, and agent #147–148 are merged; hosted checks and deployment passed. Project owner confirmed live browser-to-service-to-agent acceptance on 2026-12-08. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
+| 7 — Remote agent updates and safe recovery | 🔄 In progress | Phase 7.a is complete: core update flow and runtime telemetry are merged in agent #160–161, service #57–58, and dashboard #53–54; hosted checks passed. Project owner confirmed installed-agent acceptance on 2026-12-08. Phase 7.b has not started. |
 | 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
 | 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
 **Homepage estimate:** Completed phases count as 1, in-progress phases as 0.5,
-and planned phases as 0. With 6 complete, 2 in progress and 2 planned,
-`(6 + 0.5 × 2) ÷ 10 = 70%` (rounded). Additional TODOs are excluded.
+and planned phases as 0. With 7 complete, 1 in progress and 2 planned,
+`(7 + 0.5 × 1) ÷ 10 = 75%` (rounded). Additional TODOs are excluded.
 
 ## Current status
 
-- **Roadmap status** — Phases 0–5 are closed for their delivered scope. Phase 6 is implemented and in progress pending live end-to-end acceptance. The core Phase 7.a update flow is merged; runtime telemetry follow-ups await manual merge, and installed-agent acceptance remains. Phase 7.b and Phases 8–9 are planned.
-- **Next milestone** — Complete [Phase 7.a runtime telemetry and installed-agent acceptance](#phase-7a-implementation--2026-12-06), while Phase 6 live acceptance remains outstanding.
+- **Roadmap status** — Phases 0–6 are complete. Phase 7.a is complete; project-owner acceptance for Phases 6 and 7.a was recorded on 2026-12-08. Phase 7.b and Phases 8–9 remain planned.
+- **Next milestone** — Begin [Phase 7.b remote-safe agent self-update](#phase-7b--remote-safe-agent-self-update).
 - **After Phase 6** — [Phase 7.a](#phase-7a--dashboard-driven-remote-agent-updates) covers dashboard-triggered updates, and [Phase 7.b](#phase-7b--remote-safe-agent-self-update) covers independent maintenance access during restart and recovery; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Node metadata, editable WireGuard settings, and underlay refresh — 2026-12-04
@@ -348,11 +348,12 @@ active shared service cookie using the remembered service URL, while API keys
 remain tab-scoped. Dashboard CI and its Pages deployment passed in workflow
 [#47333513689](https://github.com/peerimeter/peerimeter-dashboard/actions/runs/47333513689).
 
-Phase 6 remains **in progress** until the browser-to-service-to-agent flow is
-verified end to end against the deployed service, including real dashboard
-consent, callback/code redemption, revocation blocking subsequent API access,
-and cached offline behavior. This acceptance run has not yet been performed.
-The detailed requirements and acceptance checklist remain in
+The project owner confirmed on 2026-12-08 that the browser-to-service-to-agent
+acceptance is complete, including dashboard consent, code redemption,
+revocation behavior, and cached offline behavior. This workspace review
+verified the merged implementation PRs and their hosted checks; the live
+acceptance was performed by the project owner. The detailed requirements and
+acceptance checklist remain in
 [additional-plan.md A14](additional-plan.md#a14-phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 
 ## Phase 7 — Remote agent updates and safe recovery
@@ -378,22 +379,18 @@ The core dashboard-driven update flow is merged:
   hosted CI passed. Local Playwright E2E could not start because Chromium is
   unavailable on this Termux host.
 
-Follow-up runtime telemetry PRs are open for the owner's manual merge:
+Runtime telemetry follow-up PRs have merged:
 [agent #161](https://github.com/peerimeter/peerimeter-agent/pull/161),
 [service #58](https://github.com/peerimeter/peerimeter-service/pull/58), and
 [dashboard #54](https://github.com/peerimeter/peerimeter-dashboard/pull/54).
 They report and display the selected WireGuard engine/backend, STUN socket,
-join authentication type, and optional Termux app version. Auto-merge is off
-for all three. The agent's hosted native CI is passing; its CodeRabbit check is
-pending. Service hosted verification is passing and CodeRabbit is pending.
-Dashboard hosted checks and CodeRabbit passed. Local agent tests were not run
-for the telemetry follow-up at the owner's request; GitHub CI runs them. Local
-service tests/build and dashboard tests (73), lint, build and audit passed.
-CodeRabbit reviewed the service change without findings; independent
-Antigravity review found no actionable dashboard or agent findings.
-
-Installed-agent runtime acceptance remains outstanding on Linux, macOS, and
-Windows, so Phase 7.a remains in progress. Phase 7.b has not started.
+join authentication type, and optional Termux app version. Hosted native agent
+CI, service verification, dashboard checks, and applicable CodeRabbit checks
+passed. Local service tests/build and dashboard tests (73), lint, build and
+audit passed. The project owner confirmed on 2026-12-08 that installed-agent
+runtime acceptance for Phase 7.a is complete. This workspace review verified
+the merged PR state and hosted checks; the cross-platform runtime acceptance
+was performed by the project owner. Phase 7.b has not started.
 
 ### Phase 7.a — Dashboard-driven remote agent updates
 
