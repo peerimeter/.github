@@ -19,18 +19,18 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
 | 6 — Browser OAuth enrollment + CLI credentials | ✅ Complete | Service #54, #62, dashboard #44–45, and agent #147–148, #170 are merged; hosted checks passed and the project owner confirmed live acceptance. The independent Phase 6 review passed with no blocking findings. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
-| 7 — Remote agent updates and safe recovery | 🔄 In progress | Phase 7.a implementation and runtime telemetry are merged in agent #160–161, service #57–58, and dashboard #53–54. Final Windows installed-binary CI exposed a helper-readiness failure and a rollback-state reporting defect; agent #171 tracks fixes. Phase 7.b has not started. |
+| 7 — Remote agent updates and safe recovery | 🔄 In progress | Phase 7.a is complete: core update flow, runtime telemetry, and Windows helper fixes are merged in agent #160–161 and #171, service #57–58, and dashboard #53–54. Hosted Linux, macOS, Windows, cross-compile and aggregate checks passed; the independent review verified both fixes. Phase 7.b has not started. |
 | 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
 | 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
 **Homepage estimate:** Completed phases count as 1, in-progress phases as 0.5,
-and planned phases as 0. With 6 complete, 2 in progress and 2 planned,
-`(6 + 0.5 × 2) ÷ 10 = 70%`. Additional TODOs are excluded.
+and planned phases as 0. With 7 complete, 1 in progress and 2 planned,
+`(7 + 0.5 × 1) ÷ 10 = 75%` (rounded). Additional TODOs are excluded.
 
 ## Current status
 
-- **Roadmap status** — Phases 0–6 are complete. The project owner confirmed Phase 7.a installed-agent acceptance on 2026-12-08, but final Windows CI found a helper startup failure and independent review found a rollback-state defect. Phase 7.a remains in progress until the fixes and hosted checks pass. Phase 7.b and Phases 8–9 remain planned.
-- **Next milestone** — Complete the [Phase 7.a Windows helper fixes](#phase-7a-implementation--2026-12-06), then begin [Phase 7.b remote-safe agent self-update](#phase-7b--remote-safe-agent-self-update).
+- **Roadmap status** — Phases 0–6 and Phase 7.a are complete. The project owner confirmed Phase 7.a installed-agent acceptance on 2026-12-08; agent PR #171 fixed the later Windows CI and rollback-state findings, and the independent reviewer verified the fixes. Phase 7.b and Phases 8–9 remain planned.
+- **Next milestone** — Begin [Phase 7.b remote-safe agent self-update](#phase-7b--remote-safe-agent-self-update).
 - **After Phase 6** — [Phase 7.a](#phase-7a--dashboard-driven-remote-agent-updates) covers dashboard-triggered updates, and [Phase 7.b](#phase-7b--remote-safe-agent-self-update) covers independent maintenance access during restart and recovery; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Node metadata, editable WireGuard settings, and underlay refresh — 2026-12-04
@@ -366,7 +366,8 @@ dashboard CI passed in [run 47867347560](https://github.com/peerimeter/peerimete
 and the merged agent PR #170 native checks passed in
 [run 48177165901](https://github.com/peerimeter/peerimeter-agent/actions/runs/48177165901).
 The reviewer reported one non-blocking consent-copy error; dashboard PR
-[#58](https://github.com/peerimeter/peerimeter-dashboard/pull/58) corrects it.
+[#58](https://github.com/peerimeter/peerimeter-dashboard/pull/58) corrected it
+and passed hosted CI.
 The detailed acceptance evidence is recorded in
 [additional-plan.md A14](additional-plan.md#a14-phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 
@@ -402,21 +403,22 @@ join authentication type, and optional Termux app version. Hosted native agent
 CI, service verification, dashboard checks, and applicable CodeRabbit checks
 passed. Local service tests/build and dashboard tests (73), lint, build and
 audit passed. The project owner confirmed on 2026-12-08 that installed-agent
-runtime acceptance for Phase 7.a is complete. A later independent review of
-agent `a6fd7fcaeb318fad18d4270ab32ebe8b1fc6b14a` found that Windows readiness
-polling can hold the result file open without delete sharing while the helper
-atomically replaces it. The exact-head hosted run
-[48249151263](https://github.com/peerimeter/peerimeter-agent/actions/runs/48249151263)
-failed the installed-binary E2E with `Access is denied`; its aggregate `check`
-also failed. The review also found that a completed
+runtime acceptance for Phase 7.a is complete. An independent review of agent
+`a6fd7fcaeb318fad18d4270ab32ebe8b1fc6b14a` found two Windows blockers: readiness
+polling held the result file without delete sharing while the helper replaced
+it, and an exhausted retry with a completed
 `selfupdate.RollbackCompleteError` was reported as `failed` instead of
-`rolled_back` after Windows replacement retries were exhausted. Agent PR
-[#171](https://github.com/peerimeter/peerimeter-agent/pull/171) fixes both
-issues and adds Windows regression coverage. Phase 7.a remains in progress
-until that PR's Windows E2E and aggregate checks pass and the reviewer verifies
-the fixes. Service CI at the reviewed SHA passed in
+`rolled_back`. Agent PR
+[#171](https://github.com/peerimeter/peerimeter-agent/pull/171) fixed both.
+Reviewer `/root/phase_review` (`gpt-6.2-astra`) verified the fixes at agent
+`2822988338981223c05969bfc7f0b871c0b5bced`; the Windows installed-binary E2E,
+Linux, macOS, cross-compile and aggregate checks passed in
+[run 48251729172](https://github.com/peerimeter/peerimeter-agent/actions/runs/48251729172).
+The review found no remaining blockers. The hosted E2E verifies the installed
+binary update; the project owner performed the live installed-agent acceptance
+on 2026-12-08. Service CI passed at reviewed SHA `f00cd37` in
 [run 48249139270](https://github.com/peerimeter/peerimeter-service/actions/runs/48249139270);
-dashboard CI passed in
+dashboard CI passed at reviewed SHA `2ededbc` in
 [run 47867347560](https://github.com/peerimeter/peerimeter-dashboard/actions/runs/47867347560).
 Phase 7.b has not started.
 
