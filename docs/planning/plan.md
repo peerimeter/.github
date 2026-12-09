@@ -787,6 +787,10 @@ See the [Phase 7.a specification](progress.md#phase-7a--dashboard-driven-remote-
 
 Provide independent maintenance access while remote updates stop and restart the main agent. Start with a Linux pilot, then verify the OS-managed maintenance lifecycle on macOS and Windows. See the [Phase 7.b specification](progress.md#phase-7b--remote-safe-agent-self-update) for requirements and acceptance checks.
 
+#### Phase 7.c — Automated dashboard-driven maintenance network and handshake verification
+
+Connect dashboard-triggered remote updates (Phase 7.a) with an automatically provisioned per-network maintenance network and autonomous `latest handshake` verification (replacing manual `SSH_CONNECTION` confirmation) while preserving OS-managed independence and no-relay direct connectivity. See the [Phase 7.c specification](progress.md#phase-7c--automated-dashboard-driven-maintenance-network-and-handshake-verification) for requirements and acceptance checks.
+
 ### Phase 8 — MQTT notifications and sync recovery
 
 The [Phase 8 specification](progress.md#phase-8--mqtt-notifications-and-sync-recovery) covers authenticated notifications, the versioned message contract and recovery through API reconciliation.
