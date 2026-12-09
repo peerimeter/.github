@@ -9,8 +9,8 @@
 ### Agent responsibilities
 
 - **Implementation:** Luna.
-- **Phase planning and independent review:** Sol.
-- Keep review separate from the implementation author. Record the actual reviewer/model and reviewed SHA in `docs/planning/progress.md`; do not retroactively attribute earlier reviews to a model that was not identified.
+- **Phase planning:** Sol.
+- **Phase-end review:** CodeRabbit or Antigravity CLI (`agy`) only. For `agy`, the reviewer must not have implemented the changes. Record the review tool, reviewer/model when available, and reviewed SHA in `docs/planning/progress.md`; do not retroactively attribute earlier reviews to a model that was not identified.
 
 1. Inspect both repository directories first (if present). Preserve existing decisions and code unless they conflict with this plan. If the repository is empty, initialize it according to the structure below.
 2. Work **phase by phase** and in small, reviewable changes. **First deliver static-JSON, API-free direct WireGuard connectivity on Linux, macOS, and Windows** before implementing the server, enrollment, MQTT, STUN or browser UI.
@@ -23,7 +23,7 @@
 9. Document what genuinely works per OS. Do not label Windows/macOS support complete until verified with real platform-specific integration tests.
 10. **Do not expand the scope** to desktop apps, mobile apps, relay, exit nodes, MagicDNS, Kubernetes, HA, or sophisticated service-level ACLs unless explicitly requested later.
 11. If implementing everything in one run is not feasible, finish the current coherent phase, update the progress checklist in this document, and summarize remaining work. Do not silently claim phases are complete.
-12. **Mandatory phase-end independent review:** Before marking any phase complete from this point onward, run a separate review agent that did not implement the changes it reviews. Give it the phase requirements, final code/diff, tested commit SHA, native test evidence and documented limitations. A different model may be used when available; record the actual reviewer/model rather than assuming model diversity. Review requirement coverage, correctness, security, lifecycle/cleanup, tests and accuracy of documentation/status claims. Fix findings that block correctness, security or phase acceptance, rerun affected checks, and have the reviewer verify those fixes. Record the reviewed SHA, findings, resolutions, remaining explicitly deferred items and final review outcome in `docs/planning/progress.md`. Do not mark a phase complete while blocking findings remain; do not represent self-review or a passing CI job as an independent agent review. This gate applies to the ongoing Phase 1 and subsequent phases; earlier Phase 0 evidence remains historical.
+12. **Mandatory phase-end review:** Before marking any phase complete from this point onward, obtain a completed review from CodeRabbit or Antigravity CLI (`agy`) only. Give the reviewer the phase requirements, final code/diff, tested commit SHA, native test evidence and documented limitations. Confirm CodeRabbit actually analyzed the exact final commit; skipped, rate-limited, or status-only output without analysis does not qualify. For `agy`, use a reviewer who did not implement the changes. Review requirement coverage, correctness, security, lifecycle/cleanup, tests and accuracy of documentation/status claims. Fix findings that block correctness, security or phase acceptance, rerun affected checks, and have the reviewer verify those fixes. Record the review tool, actual reviewer/model when available, reviewed SHA, findings, resolutions, remaining explicitly deferred items and final outcome in docs/planning/progress.md. Do not mark a phase complete while blocking findings remain; do not represent self-review or a passing CI job as a qualifying review. This gate applies to the ongoing Phase 1 and subsequent phases; earlier Phase 0 evidence remains historical.
 
 
 ## 1. Product goals and non-goals
