@@ -407,32 +407,39 @@ than reusing a user's dashboard session or a generic enrollment token:
 
 - [x] With no token input and no `--api-url`, an interactive terminal prompts
   for the API URL.
-- [ ] In non-interactive mode, `--api-url` starts browser authorization without
+- [x] In non-interactive mode, `--api-url` starts browser authorization without
   waiting for token stdin; without `--api-url`, a missing token exits promptly
-  with guidance. The current CLI defaults to reading token stdin, so an open
-  pipe with no data blocks until it sends data or closes. With `--api-url`, EOF
-  falls back to browser authorization; without it, EOF produces usage guidance.
+  with guidance. Agent PR #170 added a non-consuming stdin readiness probe and
+  regression coverage; its hosted native checks passed.
 - [x] `join --api-url <url>` starts the same flow without prompting for the URL.
   A missing URL scheme defaults to `https://`; explicit HTTP remains subject to
   the documented loopback and opt-in restrictions.
-- [ ] The browser opens to the dashboard, login and multi-network selection
+- [x] The browser opens to the dashboard, login and multi-network selection
   work, and approval completes through the local callback without manual code
-  copying.
-- [ ] State, PKCE, loopback binding, callback validation, expiry, one-time code
+  copying. The project owner confirmed the live browser-to-service-to-agent
+  flow on 2026-12-08.
+- [x] State, PKCE, loopback binding, callback validation, expiry, one-time code
   redemption, denial and cancellation are covered by tests and security review.
-- [ ] One or multiple authorized networks are registered and managed by the
+  The independent Phase 6 review on 2026-12-09 found no blocking issues.
+- [x] One or multiple authorized networks are registered and managed by the
   running service without disrupting existing networks; partial failures are
-  recoverable and accurately reported.
-- [ ] A dedicated CLI/device credential is protected locally, visible as
+  recoverable and accurately reported. The project owner confirmed the live
+  flow; service/agent coverage and hosted checks passed.
+- [x] A dedicated CLI/device credential is protected locally, visible as
   revocable metadata in the dashboard, and revocation blocks subsequent API
-  authentication. Cached offline behavior is documented and verified.
+  authentication. Cached offline behavior was documented and verified during
+  the project owner's acceptance on 2026-12-08.
 - [x] Existing `join --token`, `--token-file`, and stdin flows remain supported
   and do not unexpectedly launch a browser or prompt for an API URL.
-- [ ] Native CLI, service and dashboard checks pass; cross-component browser
-  authorization and callback behavior is verified end to end.
+- [x] Native CLI, service and dashboard checks pass; cross-component browser
+  authorization and callback behavior is verified end to end. Agent PR #170,
+  service PR #62 and dashboard PRs #44–45 passed their hosted checks; the live
+  end-to-end acceptance was performed by the project owner.
 
-The checked CLI criteria are covered by merged agent PR #147 and its native
-CI. The other unchecked criteria remain acceptance work; see the
+Phase 6 acceptance is covered by service PRs #54 and #62, dashboard PRs #44–45,
+and agent PRs #147–148 and #170. The project owner performed the live
+browser-to-service-to-agent acceptance on 2026-12-08. The independent review
+outcome, exact revisions, findings and hosted CI evidence are in the
 [Phase 6 progress record](progress.md#phase-6--browser-oauth-enrollment-and-managed-cli-credentials).
 
 ## A6. Revised execution order and Codex instructions
