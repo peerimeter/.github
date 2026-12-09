@@ -19,7 +19,7 @@ A passed test alone does not mean the phase is complete; Phase 1 and later also 
 | 4 — NAT traversal + self-healing | ✅ Complete | Direct endpoint discovery, verified same-LAN private endpoint selection, health and bounded recovery delivered. Broader NAT and disruption verification are listed under Additional TODOs. |
 | 5 — Browser dashboard + GitHub SSO | ✅ Complete | Browser administration, production SSO, peer-health graph and endpoint audit delivered. Browser CI regression and deployment verification are listed under Additional TODOs. |
 | 6 — Browser OAuth enrollment + CLI credentials | ✅ Complete | Service #54, #62, dashboard #44–45, and agent #147–148, #170 are merged; hosted checks passed and the project owner confirmed live acceptance. The independent Phase 6 review passed with no blocking findings. See [Phase 6](#phase-6--browser-oauth-enrollment-and-managed-cli-credentials). |
-| 7 — Remote agent updates and safe recovery | 🔄 In progress | Phase 7.a is complete: core update flow, runtime telemetry, and Windows helper fixes are merged in agent #160–161 and #171, service #57–58, and dashboard #53–54. Hosted Linux, macOS, Windows, cross-compile and aggregate checks passed; the independent review verified both fixes. Phase 7.b has not started. |
+| 7 — Remote agent updates and safe recovery | 🔄 In progress | Phase 7.a is complete (agent #160–161, #171; service #57–58; dashboard #53–54). Phase 7.b implementation and E2E CI are merged in agent #172–173 (`346db5c`); live native-host acceptance and independent phase-end review remain pending. Phase 7.c (automated maintenance network and `latest handshake` verification) is planned. |
 | 8 — MQTT notifications and sync recovery | ⬜ Not started | [Implement network-scoped MQTT notifications and verify agent reconciliation after missed events](#phase-8--mqtt-notifications-and-sync-recovery). |
 | 9 — Node and network access control | ⬜ Not started | [Define which nodes can reach other nodes and networks](#phase-9--node-and-network-access-control). |
 
@@ -29,9 +29,9 @@ and planned phases as 0. With 7 complete, 1 in progress and 2 planned,
 
 ## Current status
 
-- **Roadmap status** — Phases 0–6 and Phase 7.a are complete. The project owner confirmed Phase 7.a installed-agent acceptance on 2026-12-08; agent PR #171 fixed the later Windows CI and rollback-state findings, and the independent reviewer verified the fixes. Phase 7.b and Phases 8–9 remain planned.
-- **Next milestone** — Begin [Phase 7.b remote-safe agent self-update](#phase-7b--remote-safe-agent-self-update).
-- **After Phase 6** — [Phase 7.a](#phase-7a--dashboard-driven-remote-agent-updates) covers dashboard-triggered updates, and [Phase 7.b](#phase-7b--remote-safe-agent-self-update) covers independent maintenance access during restart and recovery; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
+- **Roadmap status** — Phases 0–6 and Phase 7.a are complete. Phase 7.b maintenance-tunnel orchestration and E2E CI are merged in agent PRs #172–173 (`346db5c`), with live native-host acceptance and independent phase-end review pending. Phase 7.c and Phases 8–9 remain planned.
+- **Next milestone** — Complete live native-host acceptance and independent review for [Phase 7.b](#phase-7b--remote-safe-agent-self-update), then implement [Phase 7.c](#phase-7c--automated-dashboard-driven-maintenance-network-and-handshake-verification).
+- **After Phase 6** — [Phase 7.a](#phase-7a--dashboard-driven-remote-agent-updates) covers dashboard-triggered updates, [Phase 7.b](#phase-7b--remote-safe-agent-self-update) covers independent maintenance access during restart and recovery, and [Phase 7.c](#phase-7c--automated-dashboard-driven-maintenance-network-and-handshake-verification) automates per-network maintenance provisioning and `latest handshake` verification from the dashboard; [Phase 8](#phase-8--mqtt-notifications-and-sync-recovery) covers MQTT notifications; [Phase 9](#phase-9--node-and-network-access-control) covers node and network reachability policies. [Additional TODOs](#additional-todos) tracks remaining features and verification, including the dashboard browser-test regression.
 
 ## Node metadata, editable WireGuard settings, and underlay refresh — 2026-12-04
 
@@ -533,6 +533,13 @@ credentials remain individually revocable.
   shows the agent's reported engine, backend, architecture, STUN socket and
   optional Termux app version and join authentication type, while missing
   values remain unknown and no credential values or secrets are returned.
+### Phase 7.b implementation — 2026-12-09
+
+- **Core implementation (`peerimeter-agent` [PR #172](https://github.com/peerimeter/peerimeter-agent/pull/172), merged at `1c049e8`):**
+  Added `internal/maintenance` and the `peerimeter-agent maintenance` CLI command group (`preflight`, `start`, `stop`, `status`, `confirm-ssh`, `update`, `recover`, and hidden `run-pending`). Enforces independent keys, non-overlapping CIDRs, narrow `AllowedIPs` (rejecting default, split-default `/1`, and endpoint-capturing routes), Android/Nix-on-Droid `VpnService` rejection, `gofrs/flock` + directory-fsynced `pending-update.json` state persistence, OS-managed tunnel lifecycles (`wg-quick`/`wg` on Linux, `launchd`/`utun` on macOS, `wireguard.exe`/`sc.exe` on Windows), detached updater services (`systemd-run`, `launchd`, `schtasks.exe`), and `SSH_CONNECTION` verification gates.
+- **Binary E2E & native CI (`peerimeter-agent` [PR #173](https://github.com/peerimeter/peerimeter-agent/pull/173), merged at `346db5c`):**
+  Added `TestMaintenanceBinaryEndToEnd` (`PEERIMETER_MAINTENANCE_E2E=1`) and native OS CI checks (`scripts/ci/maintenance-e2e.sh`, `scripts/ci/maintenance-e2e.ps1`) in `pipeline.yml`, including real Linux kernel `wg-maint` + `wg-quick` + `recover` verification and Windows staged `maint-runner.exe` update-lock isolation. Hosted `linux`, `darwin`, `windows`, `Package / cross-compile`, and `check` passed. Live native-host SSH/reboot acceptance and independent phase-end review remain pending.
+
 ### Phase 7.b — Remote-safe agent self-update
 
 Keep a separate SSH path available while a remote update restarts the main
@@ -573,6 +580,24 @@ in Phase 7.a.
   successful end-to-end update cleans up the maintenance tunnel only after a
   fresh main-network SSH login. Verify that a failed maintenance preflight
   leaves the main service running.
+
+### Phase 7.c — Automated dashboard-driven maintenance network and handshake verification
+
+Automate Phase 7.b remote-safe updates when triggered from the dashboard (Phase 7.a), using a service-provisioned maintenance network per managed network and autonomous WireGuard `latest handshake` verification instead of manual `SSH_CONNECTION` confirmation.
+
+- **Service-provisioned per-network maintenance network (`peerimeter-service`):**
+  - Automatically provision (on network creation or first maintenance-protected update) a companion maintenance network (`kind: "maintenance"`, `parent_network_id`) with a guaranteed non-overlapping CIDR (e.g. a free `/24` under `10.250.0.0/16`).
+  - Each managed node generates its own independent maintenance WireGuard key pair locally during `join`/`sync` (never uploading private keys) and registers its maintenance public key to receive a dedicated maintenance tunnel IP and narrow `AllowedIPs` peer list (default/split-default routes forbidden; `PersistentKeepalive` enabled for NAT mapping).
+  - Agents sync the maintenance configuration into an independent `wg-maint.conf` outside the main agent runtime so the OS-managed tunnel (`wg-quick`, `launchd`/`utun`, or Windows WireGuard tunnel service) remains independent of the main `peerimeter-agent` binary and control plane during updates.
+- **Autonomous `latest handshake` gates (`peerimeter-agent`):**
+  - **Pre-update maintenance gate:** Start the OS-managed maintenance tunnel, record `t0 = now`, and wait for a fresh WireGuard handshake (`LastHandshakeTime > t0`, `ReceiveBytes > 0`) with at least one designated always-on admin/bastion peer on the maintenance interface before stopping the main agent. If no fresh handshake is established within the timeout (e.g. symmetric NAT or unreachable UDP endpoint), abort safely and leave the main agent running.
+  - **Post-update main-network gate:** Run `self-update` under the detached OS-managed updater (`systemd-run`, `launchd`, or Windows `schtasks` with staged runner). If the update or rollback fails, retain the maintenance tunnel (`maintenance_retained`). Once the new agent is locally ready (`t1 = now`), verify a fresh WireGuard handshake (`LastHandshakeTime > t1`) on the main mesh interface (via local IPC/`wgctrl`) before tearing down the maintenance tunnel and reporting `succeeded`.
+- **Dashboard & job-lifecycle integration (`peerimeter-dashboard`, `peerimeter-service`):**
+  - Allow desktop update jobs to select `protection_mode: "maintenance_tunnel"` (default when a maintenance network and reachable bastion/admin peer are configured; Android/Nix-on-Droid continues to report unsupported).
+  - Expose maintenance-aware job states (`maintenance_starting`, `awaiting_maintenance_handshake`, `awaiting_main_handshake`, `maintenance_retained`) and last-handshake telemetry in the dashboard, plus an explicit operator action to release a retained maintenance tunnel after manual recovery.
+  - Preserve the **no-relay** policy: direct WireGuard only; if NAT/firewall blocks the maintenance handshake, fail preflight without disrupting the main agent.
+- **Acceptance criteria:**
+  - Triggering a dashboard update automatically provisions/uses the network's maintenance tunnel, verifies a fresh maintenance `latest handshake` before stopping the main agent, survives main-agent restart, retains maintenance on forced rollback/failure, and tears down the maintenance tunnel only after a fresh main-network `latest handshake` is observed. Verify failed maintenance handshake preflight leaves the main agent running.
 
 ## Phase 8 — MQTT notifications and sync recovery
 
