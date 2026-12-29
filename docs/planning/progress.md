@@ -1291,3 +1291,53 @@ each platform's default backend; peer traffic through explicit userspace mode
 remains unverified there. No live public STUN/NAT test or native Android
 userspace tunnel runtime test has run, so those scenarios remain unverified;
 this is not a platform-completion claim.
+
+## Agent error and logging audit — issue #182 — 2026-12-29
+
+The audit is implemented across agent PRs [#181](https://github.com/peerimeter/peerimeter-agent/pull/181),
+[#199](https://github.com/peerimeter/peerimeter-agent/pull/199), and
+[#200](https://github.com/peerimeter/peerimeter-agent/pull/200). PR #181 merged
+at `8b43495863fe0dba0da067cf088f483ca6cc8da8` and covers items 4–6, 10, 14,
+17, and 24. PR #199 merged at `5ddfed0ee067e4abed57fa6a814b99825fd4c70b`
+and covers items 1–3. PR #200's reviewed head is
+`fdc6619a5c2568970f6d22d451428f4fc6ec42f4`; it closes the remaining gaps in
+items 7, 11, 19, and 21 and records the evidence for the other existing audit
+coverage:
+
+- 7: protected key read, write, close, replacement, and failed cleanup paths
+  retain operation and resource diagnostics; failed cleanup is propagated.
+- 8, 15, and 23: interface conflicts, ownership, rollback, endpoint
+  reconciliation, and peer-health paths are covered by native platform and
+  unit checks; no live mixed-OS/NAT topology is claimed.
+- 9, 12, 18, 20, 22, 25, and 26: credential, browser authorization, update,
+  background refresh, reload/rollback, maintenance tunnel, and managed-job
+  recovery paths retain actionable errors and retry state, with unit and
+  integration coverage.
+- 11: HTTP 403 now has actionable network-access guidance; response bodies are
+  not exposed. Authentication, missing route, rate limit, server, cancellation,
+  timeout, and transport cases retain their existing safe handling.
+- 13 and 27: native service lifecycle and shutdown cleanup paths retain
+  actionable diagnostics; Linux, macOS, and Windows CI exercise their supported
+  native behavior.
+- 16: Android companion protocol and session fallback states have mocked
+  coverage. Physical-device lifecycle behavior remains unverified.
+- 19: remote and local-only leave cleanup is retryable; state-lock close,
+  persisted ownership removal, directory cleanup, and platform lock-file
+  preservation are covered.
+- 21: unchanged daemon configuration warnings are logged once until their
+  details change or the warning clears.
+- 28: runtime lock ownership failures are covered on Unix and Windows. The
+  WireGuardNT adapter close API returns no error, so adapter-removal failures
+  cannot be reported or tested through that API and remain explicitly
+  unverified.
+
+CI run [52438002550](https://github.com/peerimeter/peerimeter-agent/actions/runs/52438002550)
+passed its Linux, macOS, Windows, and cross-compile jobs on the reviewed PR head.
+Those jobs include race-enabled unit tests and native lifecycle/integration
+checks. Local `CGO_ENABLED=0 make lint` and `CGO_ENABLED=0 make build` also
+passed; tests were left to CI. Gemini Hydrogen (Low) reviewed
+`fdc6619a5c2568970f6d22d451428f4fc6ec42f4` read-only and found no actionable
+defects. CodeRabbit's persisted-ownership finding was fixed at that head and
+its review conversation was resolved. The audit makes no claim that STUN alone
+guarantees NAT traversal or that the unverified Android and WireGuardNT
+behaviors have native verification.
